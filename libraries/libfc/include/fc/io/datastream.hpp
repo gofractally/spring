@@ -1,6 +1,7 @@
 #pragma once
 #include <fc/utility.hpp>
 #include <fc/exception/exception.hpp>
+#include <bit>      // std::bit_ceil — required when CXX_STANDARD propagates to C++23 from chain_psitri/sal
 #include <string.h>
 #include <stdint.h>
 #include <type_traits>
