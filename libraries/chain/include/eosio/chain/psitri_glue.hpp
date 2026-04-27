@@ -38,6 +38,14 @@ void commit(handle& h);
 void abort(handle& h);
 bool in_transaction(const handle& h);
 
+// Nested sub-transactions matching chainbase's undo-session nesting.
+// LIFO discipline: every begin_sub must be paired with a commit_sub or
+// abort_sub before the parent commit_sub / abort_sub fires.
+void        begin_sub(handle& h);
+void        commit_sub(handle& h);
+void        abort_sub(handle& h);
+std::size_t sub_depth(const handle& h);
+
 // Shadow-mirror primary i64 operations. Each takes the chainbase-side
 // result and asserts the chain_psitri side agrees. Returns true on
 // match, false on divergence (caller logs / asserts).

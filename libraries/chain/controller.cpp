@@ -82,11 +82,41 @@ class maybe_session {
 
       maybe_session( maybe_session&& other) noexcept
          :_session(std::move(other._session))
+#if defined(EOSIO_USE_PSITRI)
+         ,_psitri_handle(other._psitri_handle)
+         ,_psitri_active(other._psitri_active)
+#endif
       {
+#if defined(EOSIO_USE_PSITRI)
+         other._psitri_handle = nullptr;
+         other._psitri_active = false;
+#endif
       }
 
-      explicit maybe_session(database& db) {
+      explicit maybe_session(database& db
+#if defined(EOSIO_USE_PSITRI)
+                             , psitri_glue::handle* psi = nullptr
+#endif
+                            ) {
          _session.emplace(db.start_undo_session(true));
+#if defined(EOSIO_USE_PSITRI)
+         _psitri_handle = psi;
+         if (_psitri_handle) {
+            psitri_glue::begin_sub(*_psitri_handle);
+            _psitri_active = true;
+         }
+#endif
+      }
+
+      ~maybe_session() {
+#if defined(EOSIO_USE_PSITRI)
+         // chainbase's session destructor undoes if not squashed.
+         // Mirror that on psitri's sub-transaction.
+         if (_session && _psitri_active && _psitri_handle) {
+            psitri_glue::abort_sub(*_psitri_handle);
+            _psitri_active = false;
+         }
+#endif
       }
 
       maybe_session(const maybe_session&) = delete;
@@ -94,11 +124,23 @@ class maybe_session {
       void squash() {
          if (_session)
             _session->squash();
+#if defined(EOSIO_USE_PSITRI)
+         if (_psitri_active && _psitri_handle) {
+            psitri_glue::commit_sub(*_psitri_handle);
+            _psitri_active = false;
+         }
+#endif
       }
 
       void undo() {
          if (_session)
             _session->undo();
+#if defined(EOSIO_USE_PSITRI)
+         if (_psitri_active && _psitri_handle) {
+            psitri_glue::abort_sub(*_psitri_handle);
+            _psitri_active = false;
+         }
+#endif
       }
 
       void push() {
@@ -119,6 +161,10 @@ class maybe_session {
 
    private:
       std::optional<database::session>     _session;
+#if defined(EOSIO_USE_PSITRI)
+      psitri_glue::handle*                 _psitri_handle = nullptr;
+      bool                                 _psitri_active = false;
+#endif
 };
 
 struct block_handle_accessor {
@@ -2808,7 +2854,11 @@ struct controller_impl {
 
       maybe_session undo_session;
       if ( !skip_db_sessions() )
-         undo_session = maybe_session(db);
+         undo_session = maybe_session(db
+#if defined(EOSIO_USE_PSITRI)
+                                      , psitri_db.get()
+#endif
+                                      );
 
       auto gtrx = generated_transaction(gto);
 

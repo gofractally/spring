@@ -71,6 +71,14 @@ namespace eosio::chain {
    void transaction_context::initialize() {
       if (!control.skip_db_sessions() && !is_read_only()) {
          undo_session.emplace(control.mutable_db().start_undo_session(true));
+#if defined(EOSIO_USE_PSITRI)
+         // Mirror chainbase's trx-level undo session as a psitri
+         // sub-transaction. Inner-nested under the block-level psitri
+         // sub from maybe_session — both LIFO, both squashed/undone in
+         // matching order.
+         psitri_glue::begin_sub(control.mutable_psitri_db());
+         _psitri_sub_active = true;
+#endif
       }
 
       trace->id = id;
@@ -449,12 +457,24 @@ namespace eosio::chain {
 
    void transaction_context::squash() {
       if (undo_session) undo_session->squash();
+#if defined(EOSIO_USE_PSITRI)
+      if (_psitri_sub_active) {
+         psitri_glue::commit_sub(control.mutable_psitri_db());
+         _psitri_sub_active = false;
+      }
+#endif
       control.apply_trx_block_context(trx_blk_context);
       transaction_timer.stop();
    }
 
    void transaction_context::undo() {
       if (undo_session) undo_session->undo();
+#if defined(EOSIO_USE_PSITRI)
+      if (_psitri_sub_active) {
+         psitri_glue::abort_sub(control.mutable_psitri_db());
+         _psitri_sub_active = false;
+      }
+#endif
       transaction_timer.stop();
    }
 

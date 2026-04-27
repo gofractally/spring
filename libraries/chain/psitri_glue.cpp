@@ -26,10 +26,14 @@ std::shared_ptr<handle> open(std::filesystem::path dir)
    return std::make_shared<handle>(std::move(dir));
 }
 
-void begin(handle& h)         { h.db().begin(); }
-void commit(handle& h)        { h.db().commit(); }
-void abort(handle& h)         { h.db().abort(); }
+void begin(handle& h)                { h.db().begin(); }
+void commit(handle& h)               { h.db().commit(); }
+void abort(handle& h)                { h.db().abort(); }
 bool in_transaction(const handle& h) { return h.db().in_transaction(); }
+void begin_sub(handle& h)            { h.db().begin_sub(); }
+void commit_sub(handle& h)           { h.db().commit_sub(); }
+void abort_sub(handle& h)            { h.db().abort_sub(); }
+std::size_t sub_depth(const handle& h) { return h.db().sub_depth(); }
 
 int shadow_store_i64(handle& h, const primary_row_view& row)
 {

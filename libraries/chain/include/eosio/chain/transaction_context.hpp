@@ -212,6 +212,12 @@ namespace eosio::chain {
          const packed_transaction&                   packed_trx;
          const transaction_id_type&                  id;
          std::optional<chainbase::database::session> undo_session;
+#if defined(EOSIO_USE_PSITRI)
+         /// Tracks whether a psitri sub-transaction is currently active for
+         /// this trx_context, so squash / undo / destruction can keep the
+         /// chain_psitri stack in sync with chainbase's undo session.
+         bool                                        _psitri_sub_active = false;
+#endif
          transaction_trace_ptr                       trace;
          fc::time_point                              start;
 

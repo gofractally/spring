@@ -161,6 +161,44 @@ class contract_db
 
    bool in_transaction() const noexcept { return _tx.has_value(); }
 
+   // ── Nested sub-transactions (LIFO) ─────────────────────────────
+   //
+   // Mirrors chainbase's undo-session nesting. Each `begin_sub` pushes a
+   // psitri sub_transaction onto a stack; `commit_sub` / `abort_sub`
+   // pop the top. Order matters: undo sessions are LIFO in chainbase
+   // (block wraps trx wraps action), and sub_transactions are LIFO in
+   // psitri.
+   //
+   // Sub-transactions inherit the outer transaction's `expect_success`
+   // mode, so abort relies on dead-version GC rather than buffered
+   // rollback. That's still correct — aborted writes become dead and the
+   // compactor reclaims them — just not as cheap as buffered abort. If
+   // a future workload makes abort cost dominate, refactor to single-
+   // root + subtree layout so the outer transaction can run in
+   // `expect_failure`.
+
+   void begin_sub()
+   {
+      assert(_tx.has_value() && "begin_sub() with no outer transaction");
+      _sub_stack.emplace_back(_tx->sub_transaction());
+   }
+
+   void commit_sub()
+   {
+      assert(!_sub_stack.empty() && "commit_sub() with empty sub-transaction stack");
+      _sub_stack.back().commit();
+      _sub_stack.pop_back();
+   }
+
+   void abort_sub()
+   {
+      assert(!_sub_stack.empty() && "abort_sub() with empty sub-transaction stack");
+      _sub_stack.back().abort();
+      _sub_stack.pop_back();
+   }
+
+   std::size_t sub_depth() const noexcept { return _sub_stack.size(); }
+
    database_t&      database() noexcept { return *_db; }
    write_session_t& write_session() noexcept { return *_ws; }
 
@@ -486,10 +524,11 @@ class contract_db
       return key_starts_with_table(cur.key(), tk);
    }
 
-   std::shared_ptr<database_t>      _db;
-   std::shared_ptr<write_session_t> _ws;
-   std::optional<transaction_t>     _tx;
-   primary_iterator_cache           _primary_cache;
+   std::shared_ptr<database_t>             _db;
+   std::shared_ptr<write_session_t>        _ws;
+   std::optional<transaction_t>            _tx;
+   std::vector<psitri::transaction_frame_ref> _sub_stack;
+   primary_iterator_cache                  _primary_cache;
 
  public:
    // 16-byte POD mirroring softfloat's `float128_t { uint64_t v[2]; }`
