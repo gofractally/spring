@@ -2285,6 +2285,51 @@ struct controller_impl {
       });
    }
 
+#if defined(EOSIO_USE_PSITRI)
+   // Walk every chainbase contract-database index (key_value, index64,
+   // index128, index256, index_double, index_long_double) and mirror
+   // each row into chain_psitri. Called after snapshot load so the
+   // psitri-shadow starts in lockstep with chainbase. Each row's
+   // (code,scope,table) is resolved via the table_id_object referenced
+   // by `row.t_id`.
+   void mirror_contract_db_to_psitri() {
+      if (!psitri_db) return;
+      auto& h = *psitri_db;
+
+      contract_database_index_set::walk_indices([this, &h](auto utils) {
+         using utils_t = decltype(utils);
+         using value_t = typename decltype(utils)::index_t::value_type;
+
+         utils_t::walk(db, [this, &h](const value_t& row) {
+            const auto& tab     = db.get<table_id_object>(row.t_id);
+            const auto code     = tab.code.to_uint64_t();
+            const auto scope    = tab.scope.to_uint64_t();
+            const auto table_n  = tab.table.to_uint64_t();
+            const auto payer    = account_name(row.payer).to_uint64_t();
+            const auto primary  = row.primary_key;
+
+            if constexpr (std::is_same_v<value_t, key_value_object>) {
+               psitri_glue::shadow_store_i64(h, psitri_glue::primary_row_view{
+                   .code = code, .scope = scope, .table = table_n,
+                   .payer = payer, .primary = primary,
+                   .value = std::string_view(row.value.data(), row.value.size())
+               });
+            } else if constexpr (std::is_same_v<value_t, index64_object>) {
+               psitri_glue::shadow_idx64_store(h, code, scope, table_n, payer, primary, row.secondary_key);
+            } else if constexpr (std::is_same_v<value_t, index128_object>) {
+               psitri_glue::shadow_idx128_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+            } else if constexpr (std::is_same_v<value_t, index256_object>) {
+               psitri_glue::shadow_idx256_store(h, code, scope, table_n, payer, primary, row.secondary_key.data());
+            } else if constexpr (std::is_same_v<value_t, index_double_object>) {
+               psitri_glue::shadow_idx_double_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+            } else if constexpr (std::is_same_v<value_t, index_long_double_object>) {
+               psitri_glue::shadow_idx_ldouble_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+            }
+         });
+      });
+   }
+#endif
+
    void read_contract_rows_from_V7plus_snapshot( const snapshot_reader_ptr& snapshot, std::atomic_size_t& read_row_count, boost::asio::io_context& ctx ) {
       contract_database_index_set::walk_indices_via_post(ctx, [this, &snapshot, &read_row_count]( auto utils ) {
          using utils_t = decltype(utils);
@@ -2574,6 +2619,18 @@ struct controller_impl {
       snapshot_load_workqueue.run(snapshot_load_threads, std::chrono::seconds(5), [&]() {
          ilog("Snapshot initialization ${pct}% complete", ("pct",(unsigned)(((double)rows_loaded/total_snapshot_rows)*100)));
       });
+
+#if defined(EOSIO_USE_PSITRI)
+      // After chainbase has all contract rows from the snapshot, mirror
+      // them into chain_psitri so the shadow starts in sync. This is a
+      // one-time pass at startup; subsequent block apply uses the
+      // standard webassembly/database.cpp shadow path.
+      ilog("Mirroring snapshot contract rows to psitri-shadow...");
+      const auto psitri_mirror_start = fc::time_point::now();
+      mirror_contract_db_to_psitri();
+      ilog("Mirrored snapshot to psitri-shadow in ${ms}ms",
+           ("ms", (fc::time_point::now() - psitri_mirror_start).count() / 1000));
+#endif
 
       db.set_revision( chain_head.block_num() );
       db.create<database_header_object>([](const auto& header){
