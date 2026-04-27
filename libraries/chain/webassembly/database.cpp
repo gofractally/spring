@@ -80,19 +80,37 @@ namespace eosio { namespace chain { namespace webassembly {
     * interface for uint64_t secondary
     */
    int32_t interface::db_idx64_store( uint64_t scope, uint64_t table, uint64_t payer, uint64_t id, legacy_ptr<const uint64_t> secondary ) {
-      return context.idx64.store( scope, table, account_name(payer), id, *secondary );
+      const int32_t r = context.idx64.store( scope, table, account_name(payer), id, *secondary );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx64_store(r);
+#endif
+      return r;
    }
    void interface::db_idx64_update( int32_t iterator, uint64_t payer, legacy_ptr<const uint64_t> secondary ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx64_update(iterator, account_name(payer), *secondary);
+#endif
       context.idx64.update( iterator, account_name(payer), *secondary );
    }
    void interface::db_idx64_remove( int32_t iterator ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_before_idx64_remove(iterator);
+#endif
       context.idx64.remove( iterator );
    }
    int32_t interface::db_idx64_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const uint64_t> secondary, legacy_ptr<uint64_t> primary ) {
-      return context.idx64.find_secondary(code, scope, table, *secondary, *primary);
+      const int32_t r = context.idx64.find_secondary(code, scope, table, *secondary, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_find_secondary(name(code), name(scope), name(table), *secondary, r, *primary);
+#endif
+      return r;
    }
    int32_t interface::db_idx64_find_primary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint64_t> secondary, uint64_t primary ) {
-      return context.idx64.find_primary(code, scope, table, *secondary, primary);
+      const int32_t r = context.idx64.find_primary(code, scope, table, *secondary, primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_find_primary(name(code), name(scope), name(table), primary, r, *secondary);
+#endif
+      return r;
    }
    int32_t interface::db_idx64_lowerbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint64_t> secondary, legacy_ptr<uint64_t> primary ) {
       const int32_t ret = context.idx64.lowerbound_secondary(code, scope, table, *secondary, *primary);

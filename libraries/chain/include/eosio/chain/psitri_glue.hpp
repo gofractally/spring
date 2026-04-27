@@ -112,4 +112,53 @@ bool shadow_compare_presence(const handle& h,
                              std::uint64_t primary,
                              bool          expected_present);
 
+// ── Secondary i64 (idx64) ──────────────────────────────────────
+//
+// Mirrors apply_context's `idx64.{store,update,remove,find_secondary,
+// find_primary,lower_bound,upper_bound,end_secondary}`. Same shape as
+// primary helpers — non-template here, dispatched into
+// chain_psitri::secondary_index<uint64_t> in psitri_glue.cpp.
+
+void shadow_idx64_store(handle& h,
+                        std::uint64_t code,
+                        std::uint64_t scope,
+                        std::uint64_t table,
+                        std::uint64_t payer,
+                        std::uint64_t primary,
+                        std::uint64_t secondary);
+
+bool shadow_idx64_update(handle& h,
+                         std::uint64_t code,
+                         std::uint64_t scope,
+                         std::uint64_t table,
+                         std::uint64_t payer,
+                         std::uint64_t primary,
+                         std::uint64_t secondary);
+
+bool shadow_idx64_remove(handle& h,
+                         std::uint64_t code,
+                         std::uint64_t scope,
+                         std::uint64_t table,
+                         std::uint64_t primary);
+
+// Read comparisons. Each returns true iff chain_psitri agrees with
+// chainbase's expectation. `expected_present` says whether chainbase
+// found the row; `expected_primary` / `expected_secondary` are the
+// chainbase-canonical out-parameters.
+bool shadow_compare_idx64_find_secondary(const handle& h,
+                                          std::uint64_t code,
+                                          std::uint64_t scope,
+                                          std::uint64_t table,
+                                          std::uint64_t secondary,
+                                          bool          expected_present,
+                                          std::uint64_t expected_primary);
+
+bool shadow_compare_idx64_find_primary(const handle& h,
+                                       std::uint64_t code,
+                                       std::uint64_t scope,
+                                       std::uint64_t table,
+                                       std::uint64_t primary,
+                                       bool          expected_present,
+                                       std::uint64_t expected_secondary);
+
 }  // namespace eosio::chain::psitri_glue

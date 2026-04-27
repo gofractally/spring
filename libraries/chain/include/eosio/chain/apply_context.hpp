@@ -485,6 +485,19 @@ class apply_context {
                secondary_key_helper_t::get(secondary, obj.secondary_key);
             }
 
+            // Public read access to the cached row + table — used by
+            // EOSIO_USE_PSITRI shadow code to extract row identity
+            // (code, scope, table, primary, payer, secondary) for
+            // mirroring writes/reads to chain_psitri.
+            //
+            // iterator_cache::get is not const-qualified upstream, so
+            // these accessors aren't either; psitri shadow callers hold
+            // a non-const ref already (apply_context::idx64 is non-const).
+            const ObjectType&            get_object( int iterator ) { return itr_cache.get(iterator); }
+            const table_id_object&       get_table_for_iterator( int iterator ) {
+               return itr_cache.get_table( itr_cache.get(iterator).t_id );
+            }
+
          private:
             apply_context&              context;
             iterator_cache<ObjectType>  itr_cache;
@@ -590,6 +603,21 @@ class apply_context {
       // which we defer until next/previous shadowing lands.
       void psitri_shadow_validate_table_exists( name code, name scope, name table,
                                                 int chainbase_handle );
+
+      // Secondary i64 (idx64) shadow validators. Same pattern as primary:
+      // writes mirror to chain_psitri, reads compare. Each takes the
+      // chainbase iterator handle so we can pull row identity from
+      // idx64.itr_cache via get_object / get_table_for_iterator.
+      void psitri_shadow_after_idx64_store( int chainbase_handle );
+      void psitri_shadow_after_idx64_update( int chainbase_handle, account_name payer,
+                                             uint64_t secondary );
+      void psitri_shadow_before_idx64_remove( int chainbase_handle );
+      void psitri_shadow_validate_idx64_find_secondary( name code, name scope, name table,
+                                                        uint64_t secondary,
+                                                        int chainbase_handle, uint64_t out_primary );
+      void psitri_shadow_validate_idx64_find_primary( name code, name scope, name table,
+                                                      uint64_t primary,
+                                                      int chainbase_handle, uint64_t out_secondary );
 #endif
 
    private:

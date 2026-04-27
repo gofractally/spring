@@ -1165,6 +1165,70 @@ void apply_context::psitri_shadow_validate_table_exists( name code, name scope, 
    (void)h;
    (void)code; (void)scope; (void)table;
 }
+
+// ── Secondary i64 (idx64) shadow validators ──────────────────────
+
+void apply_context::psitri_shadow_after_idx64_store( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;  // chainbase shouldn't fail; no-op for safety
+   const auto& obj = idx64.get_object(chainbase_handle);
+   const auto& tab = idx64.get_table_for_iterator(chainbase_handle);
+   psitri_glue::shadow_idx64_store(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       account_name(obj.payer).to_uint64_t(), obj.primary_key, obj.secondary_key);
+}
+
+void apply_context::psitri_shadow_after_idx64_update( int chainbase_handle,
+                                                      account_name payer,
+                                                      uint64_t secondary ) {
+   const auto& obj = idx64.get_object(chainbase_handle);
+   const auto& tab = idx64.get_table_for_iterator(chainbase_handle);
+   const account_name effective_payer = (payer == account_name())
+       ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_idx64_update(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(), obj.primary_key, secondary);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx64.update row not present in psitri");
+}
+
+void apply_context::psitri_shadow_before_idx64_remove( int chainbase_handle ) {
+   const auto& obj = idx64.get_object(chainbase_handle);
+   const auto& tab = idx64.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_idx64_remove(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx64.remove row not present in psitri");
+}
+
+void apply_context::psitri_shadow_validate_idx64_find_secondary(
+       name code, name scope, name table,
+       uint64_t secondary,
+       int chainbase_handle, uint64_t out_primary ) {
+   // chainbase returns: -1 if table missing; end_iter (< -1) if no match;
+   // >= 0 if row found. For secondary matches, the output primary is set
+   // when found.
+   const bool found = (chainbase_handle >= 0);
+   if (chainbase_handle == -1) return;  // table missing — psitri may also; skip strict check
+   const bool ok = psitri_glue::shadow_compare_idx64_find_secondary(control.mutable_psitri_db(),
+       code.to_uint64_t(), scope.to_uint64_t(), table.to_uint64_t(),
+       secondary, found, out_primary);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx64.find_secondary mismatch");
+}
+
+void apply_context::psitri_shadow_validate_idx64_find_primary(
+       name code, name scope, name table,
+       uint64_t primary,
+       int chainbase_handle, uint64_t out_secondary ) {
+   const bool found = (chainbase_handle >= 0);
+   if (chainbase_handle == -1) return;
+   const bool ok = psitri_glue::shadow_compare_idx64_find_primary(control.mutable_psitri_db(),
+       code.to_uint64_t(), scope.to_uint64_t(), table.to_uint64_t(),
+       primary, found, out_secondary);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx64.find_primary mismatch");
+}
 #endif  // EOSIO_USE_PSITRI
 
 uint64_t apply_context::next_global_sequence() {

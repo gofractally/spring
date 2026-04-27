@@ -113,4 +113,69 @@ bool shadow_compare_presence(const handle& h,
    return psitri_present == expected_present;
 }
 
+// ── Secondary i64 ──────────────────────────────────────────────
+
+void shadow_idx64_store(handle& h,
+                        std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                        std::uint64_t payer, std::uint64_t primary, std::uint64_t secondary)
+{
+   h.db().idx64().store(code, scope, table, payer, primary, secondary);
+}
+
+bool shadow_idx64_update(handle& h,
+                         std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                         std::uint64_t payer, std::uint64_t primary, std::uint64_t secondary)
+{
+   std::uint64_t existing_sec = 0;
+   const int found = h.db().idx64().find_primary(code, scope, table, existing_sec, primary);
+   if (found < 0 || found == h.db().idx64().end_secondary(code, scope, table))
+      return false;
+   h.db().idx64().update(found, payer, secondary);
+   return true;
+}
+
+bool shadow_idx64_remove(handle& h,
+                         std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                         std::uint64_t primary)
+{
+   std::uint64_t sec = 0;
+   const int found = h.db().idx64().find_primary(code, scope, table, sec, primary);
+   if (found < 0 || found == h.db().idx64().end_secondary(code, scope, table))
+      return false;
+   h.db().idx64().remove(found);
+   return true;
+}
+
+bool shadow_compare_idx64_find_secondary(const handle& h,
+                                          std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                          std::uint64_t secondary,
+                                          bool expected_present, std::uint64_t expected_primary)
+{
+   auto& mh = const_cast<handle&>(h);
+   std::uint64_t pri_out = 0;
+   const int handle_id = mh.db().idx64().find_secondary(code, scope, table, secondary, pri_out);
+   const bool psitri_present = (handle_id >= 0 && handle_id != mh.db().idx64().end_secondary(code, scope, table));
+   if (psitri_present != expected_present)
+      return false;
+   if (psitri_present && pri_out != expected_primary)
+      return false;
+   return true;
+}
+
+bool shadow_compare_idx64_find_primary(const handle& h,
+                                       std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                       std::uint64_t primary,
+                                       bool expected_present, std::uint64_t expected_secondary)
+{
+   auto& mh = const_cast<handle&>(h);
+   std::uint64_t sec_out = 0;
+   const int handle_id = mh.db().idx64().find_primary(code, scope, table, sec_out, primary);
+   const bool psitri_present = (handle_id >= 0 && handle_id != mh.db().idx64().end_secondary(code, scope, table));
+   if (psitri_present != expected_present)
+      return false;
+   if (psitri_present && sec_out != expected_secondary)
+      return false;
+   return true;
+}
+
 }  // namespace eosio::chain::psitri_glue
