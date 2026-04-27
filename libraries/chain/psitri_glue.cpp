@@ -51,4 +51,62 @@ bool shadow_remove_i64(handle&       h,
    return true;
 }
 
+bool shadow_update_i64(handle&          h,
+                       std::uint64_t    code,
+                       std::uint64_t    scope,
+                       std::uint64_t    table,
+                       std::uint64_t    payer,
+                       std::uint64_t    primary,
+                       std::string_view value)
+{
+   const int found = h.db().find_i64(code, scope, table, primary);
+   if (found < 0 || found == h.db().end_i64(code, scope, table))
+      return false;  // row absent — chainbase shouldn't be updating it
+   h.db().update_i64(found, payer, value);
+   return true;
+}
+
+bool shadow_compare_row(const handle&     h,
+                        std::uint64_t     code,
+                        std::uint64_t     scope,
+                        std::uint64_t     table,
+                        std::uint64_t     primary,
+                        std::uint64_t     expected_payer,
+                        std::string_view  expected_value)
+{
+   // const_cast is safe here — chain_psitri::contract_db's find_i64
+   // mutates its internal iterator cache, which is observably idempotent
+   // for this comparison purpose. Could be cleaned up by adding a
+   // const-qualified read-only path on contract_db.
+   auto& mh = const_cast<handle&>(h);
+   const int found = mh.db().find_i64(code, scope, table, primary);
+   if (found < 0 || found == mh.db().end_i64(code, scope, table))
+      return false;
+   const auto& row = mh.db().peek_row(found);
+   if (row.payer != expected_payer)
+      return false;
+   if (row.value_size != expected_value.size())
+      return false;
+   // Read the value bytes through get_i64 and compare bit-for-bit.
+   std::vector<char> buf(expected_value.size());
+   const int n = mh.db().get_i64(found, buf.data(), buf.size());
+   if (static_cast<std::size_t>(n) != expected_value.size())
+      return false;
+   return std::string_view(buf.data(), buf.size()) == expected_value;
+}
+
+bool shadow_compare_presence(const handle& h,
+                             std::uint64_t code,
+                             std::uint64_t scope,
+                             std::uint64_t table,
+                             std::uint64_t primary,
+                             bool          expected_present)
+{
+   auto&     mh    = const_cast<handle&>(h);
+   const int found = mh.db().find_i64(code, scope, table, primary);
+   const int end   = mh.db().end_i64(code, scope, table);
+   const bool psitri_present = (found >= 0 && found != end);
+   return psitri_present == expected_present;
+}
+
 }  // namespace eosio::chain::psitri_glue

@@ -10,6 +10,9 @@
 #include <eosio/chain/code_object.hpp>
 #include <eosio/chain/global_property_object.hpp>
 #include <eosio/chain/deep_mind.hpp>
+#if defined(EOSIO_USE_PSITRI)
+#include <eosio/chain/psitri_glue.hpp>
+#endif
 #include <boost/container/flat_set.hpp>
 
 using boost::container::flat_set;
@@ -1033,6 +1036,94 @@ int apply_context::db_end_i64( name code, name scope, name table ) {
 
    return keyval_cache.cache_table( *tab );
 }
+
+#if defined(EOSIO_USE_PSITRI)
+// Helper: extract row identity (code/scope/table) from a chainbase
+// iterator handle by walking through keyval_cache + the table_id_object.
+namespace {
+struct row_ident {
+   uint64_t code;
+   uint64_t scope;
+   uint64_t table;
+   uint64_t primary;
+   uint64_t payer;
+   std::size_t value_size;
+   std::string_view value_view;
+};
+}
+
+void apply_context::psitri_shadow_after_db_store_i64( name code, name scope, name table,
+                                                      const account_name& payer,
+                                                      uint64_t id,
+                                                      const char* buffer, size_t size ) {
+   psitri_glue::shadow_store_i64(control.mutable_psitri_db(),
+       psitri_glue::primary_row_view{
+           .code = code.to_uint64_t(),
+           .scope = scope.to_uint64_t(),
+           .table = table.to_uint64_t(),
+           .payer = payer.to_uint64_t(),
+           .primary = id,
+           .value = std::string_view(buffer, size)
+       });
+}
+
+void apply_context::psitri_shadow_after_db_update_i64( int iterator, const account_name& payer,
+                                                       const char* buffer, size_t size ) {
+   const key_value_object& obj = keyval_cache.get(iterator);
+   const auto& tab = keyval_cache.get_table(obj.t_id);
+   const account_name effective_payer = (payer == account_name()) ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_update_i64(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(),
+       tab.scope.to_uint64_t(),
+       tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(),
+       obj.primary_key,
+       std::string_view(buffer, size));
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_update_i64 row not present in psitri");
+}
+
+void apply_context::psitri_shadow_before_db_remove_i64( int iterator ) {
+   const key_value_object& obj = keyval_cache.get(iterator);
+   const auto& tab = keyval_cache.get_table(obj.t_id);
+   const bool ok = psitri_glue::shadow_remove_i64(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(),
+       tab.scope.to_uint64_t(),
+       tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_remove_i64 row not present in psitri");
+}
+
+void apply_context::psitri_shadow_validate_db_get_i64( int iterator,
+                                                       const char* buffer, int n_returned ) {
+   if (n_returned <= 0) return;  // size-only query (buffer_size==0); no bytes to compare
+   const key_value_object& obj = keyval_cache.get(iterator);
+   const auto& tab = keyval_cache.get_table(obj.t_id);
+   const bool ok = psitri_glue::shadow_compare_row(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(),
+       tab.scope.to_uint64_t(),
+       tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       std::string_view(buffer, static_cast<size_t>(n_returned)));
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_get_i64 value mismatch");
+}
+
+void apply_context::psitri_shadow_validate_db_find_i64( name code, name scope, name table,
+                                                        uint64_t id, int chainbase_handle ) {
+   const bool found_in_chainbase = (chainbase_handle >= 0);
+   const bool ok = psitri_glue::shadow_compare_presence(control.mutable_psitri_db(),
+       code.to_uint64_t(),
+       scope.to_uint64_t(),
+       table.to_uint64_t(),
+       id,
+       found_in_chainbase);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_find_i64 presence mismatch");
+}
+#endif  // EOSIO_USE_PSITRI
 
 uint64_t apply_context::next_global_sequence() {
    const auto& p = control.get_dynamic_global_properties();

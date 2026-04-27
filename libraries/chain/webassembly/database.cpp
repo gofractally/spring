@@ -4,18 +4,42 @@
 namespace eosio { namespace chain { namespace webassembly {
    /**
     * interface for primary index
+    *
+    * When EOSIO_USE_PSITRI is defined, each WASM intrinsic mirrors writes
+    * to chain_psitri after the chainbase op completes, and asserts read
+    * results agree. chainbase remains canonical — its return value is what
+    * we hand back to the contract.
     */
    int32_t interface::db_store_i64( uint64_t scope, uint64_t table, uint64_t payer, uint64_t id, legacy_span<const char> buffer ) {
-      return context.db_store_i64( name(scope), name(table), account_name(payer), id, buffer.data(), buffer.size() );
+      const int32_t r = context.db_store_i64( name(scope), name(table), account_name(payer), id, buffer.data(), buffer.size() );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_db_store_i64(context.get_receiver(), name(scope), name(table),
+                                               account_name(payer), id, buffer.data(), buffer.size());
+#endif
+      return r;
    }
    void interface::db_update_i64( int32_t itr, uint64_t payer, legacy_span<const char> buffer ) {
+#if defined(EOSIO_USE_PSITRI)
+      // Shadow update reads the row's current identity before chainbase
+      // applies the change — itr is still valid.
+      context.psitri_shadow_after_db_update_i64( itr, account_name(payer), buffer.data(), buffer.size() );
+#endif
       context.db_update_i64( itr, account_name(payer), buffer.data(), buffer.size() );
    }
    void interface::db_remove_i64( int32_t itr ) {
+#if defined(EOSIO_USE_PSITRI)
+      // Must shadow BEFORE chainbase removes — otherwise we lose the
+      // row's identity (keyval_cache.get(itr) becomes invalid).
+      context.psitri_shadow_before_db_remove_i64(itr);
+#endif
       context.db_remove_i64( itr );
    }
    int32_t interface::db_get_i64( int32_t itr, legacy_span<char> buffer ) {
-      return context.db_get_i64( itr, buffer.data(), buffer.size() );
+      const int32_t n = context.db_get_i64( itr, buffer.data(), buffer.size() );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_db_get_i64(itr, buffer.data(), n);
+#endif
+      return n;
    }
    int32_t interface::db_next_i64( int32_t itr, legacy_ptr<uint64_t> primary ) {
       return context.db_next_i64(itr, *primary);
@@ -24,7 +48,11 @@ namespace eosio { namespace chain { namespace webassembly {
       return context.db_previous_i64(itr, *primary);
    }
    int32_t interface::db_find_i64( uint64_t code, uint64_t scope, uint64_t table, uint64_t id ) {
-      return context.db_find_i64( name(code), name(scope), name(table), id );
+      const int32_t r = context.db_find_i64( name(code), name(scope), name(table), id );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_db_find_i64(name(code), name(scope), name(table), id, r);
+#endif
+      return r;
    }
    int32_t interface::db_lowerbound_i64( uint64_t code, uint64_t scope, uint64_t table, uint64_t id ) {
       return context.db_lowerbound_i64( name(code), name(scope), name(table), id );

@@ -569,6 +569,24 @@ class apply_context {
       int  db_upperbound_i64( name code, name scope, name table, uint64_t id );
       int  db_end_i64( name code, name scope, name table );
 
+#if defined(EOSIO_USE_PSITRI)
+      /// Psitri shadow validators — called by the WASM intrinsic shims after
+      /// the chainbase op completes. They mirror writes and assert reads
+      /// agree. Each takes the chainbase iterator handle (or args) so it
+      /// can pull the row's full identity from `keyval_cache`.
+      void psitri_shadow_after_db_store_i64( name code, name scope, name table,
+                                             const account_name& payer,
+                                             uint64_t id,
+                                             const char* buffer, size_t size );
+      void psitri_shadow_after_db_update_i64( int iterator, const account_name& payer,
+                                              const char* buffer, size_t size );
+      void psitri_shadow_before_db_remove_i64( int iterator );
+      void psitri_shadow_validate_db_get_i64( int iterator,
+                                              const char* buffer, int n_returned );
+      void psitri_shadow_validate_db_find_i64( name code, name scope, name table,
+                                               uint64_t id, int chainbase_handle );
+#endif
+
    private:
 
       const table_id_object* find_table( name code, name scope, name table );

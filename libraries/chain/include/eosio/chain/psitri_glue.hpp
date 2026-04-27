@@ -68,4 +68,40 @@ bool shadow_remove_i64(handle&       h,
                        std::uint64_t table,
                        std::uint64_t primary);
 
+// Mirror a db_update_i64. Locates the row by (code, scope, table,
+// primary), updates value + payer to match chainbase. Returns true on
+// found/updated, false if absent (divergence).
+bool shadow_update_i64(handle&          h,
+                       std::uint64_t    code,
+                       std::uint64_t    scope,
+                       std::uint64_t    table,
+                       std::uint64_t    payer,
+                       std::uint64_t    primary,
+                       std::string_view value);
+
+// Read-side comparison: looks up (code, scope, table, primary) in
+// chain_psitri, compares its stored value bytes + payer with the
+// expected (chainbase-canonical) values. Returns true on match;
+// false on any mismatch (caller asserts).
+//
+// expected_value points to chainbase's value bytes; expected_size is
+// the length. expected_payer is chainbase's payer for this row.
+bool shadow_compare_row(const handle&     h,
+                        std::uint64_t     code,
+                        std::uint64_t     scope,
+                        std::uint64_t     table,
+                        std::uint64_t     primary,
+                        std::uint64_t     expected_payer,
+                        std::string_view  expected_value);
+
+// Verify that a row either exists or doesn't, matching chainbase's
+// expectation. `expected_present` says what chainbase saw. Returns
+// true if both backends agree.
+bool shadow_compare_presence(const handle& h,
+                             std::uint64_t code,
+                             std::uint64_t scope,
+                             std::uint64_t table,
+                             std::uint64_t primary,
+                             bool          expected_present);
+
 }  // namespace eosio::chain::psitri_glue
