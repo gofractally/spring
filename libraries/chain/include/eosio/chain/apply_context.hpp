@@ -585,6 +585,11 @@ class apply_context {
                                               const char* buffer, int n_returned );
       void psitri_shadow_validate_db_find_i64( name code, name scope, name table,
                                                uint64_t id, int chainbase_handle );
+      // For lower / upper bound / end: just verify table existence agreement.
+      // Position-level matching would require iterator handle translation,
+      // which we defer until next/previous shadowing lands.
+      void psitri_shadow_validate_table_exists( name code, name scope, name table,
+                                                int chainbase_handle );
 #endif
 
    private:

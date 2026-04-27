@@ -55,13 +55,25 @@ namespace eosio { namespace chain { namespace webassembly {
       return r;
    }
    int32_t interface::db_lowerbound_i64( uint64_t code, uint64_t scope, uint64_t table, uint64_t id ) {
-      return context.db_lowerbound_i64( name(code), name(scope), name(table), id );
+      const int32_t r = context.db_lowerbound_i64( name(code), name(scope), name(table), id );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_table_exists(name(code), name(scope), name(table), r);
+#endif
+      return r;
    }
    int32_t interface::db_upperbound_i64( uint64_t code, uint64_t scope, uint64_t table, uint64_t id ) {
-      return context.db_upperbound_i64( name(code), name(scope), name(table), id );
+      const int32_t r = context.db_upperbound_i64( name(code), name(scope), name(table), id );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_table_exists(name(code), name(scope), name(table), r);
+#endif
+      return r;
    }
    int32_t interface::db_end_i64( uint64_t code, uint64_t scope, uint64_t table ) {
-      return context.db_end_i64( name(code), name(scope), name(table) );
+      const int32_t r = context.db_end_i64( name(code), name(scope), name(table) );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_table_exists(name(code), name(scope), name(table), r);
+#endif
+      return r;
    }
 
    /**

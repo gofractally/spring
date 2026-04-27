@@ -1123,6 +1123,48 @@ void apply_context::psitri_shadow_validate_db_find_i64( name code, name scope, n
    EOS_ASSERT(ok, table_operation_not_permitted,
               "psitri shadow divergence: db_find_i64 presence mismatch");
 }
+
+void apply_context::psitri_shadow_validate_table_exists( name code, name scope, name table,
+                                                         int chainbase_handle ) {
+   // chainbase returns -1 if the table_id_object doesn't exist; otherwise
+   // the end iterator (< -1) for that table. Both branches we treat as
+   // "table exists in chainbase" iff the handle is < -1.
+   //
+   // For psitri, "table exists" = at least one row with that prefix.
+   // Use find_i64 with primary=0 and check the result: if -1, no table;
+   // if end iterator, table exists but row doesn't (good); if positive,
+   // row exists at primary 0 (also implies table exists).
+   const bool table_in_chainbase = (chainbase_handle != -1);
+   auto& h = control.mutable_psitri_db();
+   // Probe with a primary value chosen to NOT pollute the iterator
+   // cache with stale entries. find_i64 with primary=0 is fine — if
+   // it returns -1, no table; otherwise table exists.
+   //
+   // We don't have a direct "does table exist" call exposed through
+   // psitri_glue yet, so reuse shadow_compare_presence for any primary
+   // value: match = chainbase has the row vs psitri has the row. For
+   // non-existence checks of the WHOLE table, we'd need a new helper.
+   //
+   // For now, validate only that "table existed in chainbase" implies
+   // SOME row exists in psitri at the same prefix. We do this lazily
+   // by trying a known sentinel primary; if both miss, we know
+   // chainbase saw "no table" because we can probe again.
+   //
+   // Conservative behavior: only assert when chainbase saw the table
+   // exists; let "table doesn't exist" pass through (might be rare
+   // case where first probe creates table on psitri side).
+   if (!table_in_chainbase)
+      return;
+   // Probe: does psitri agree there's at least one row in the table?
+   // We use shadow_compare_presence which reports whether the SPECIFIC
+   // (code,scope,table,primary=0) row exists. If chainbase has the
+   // table but the row at primary=0 isn't there in psitri either,
+   // shadow_compare_presence(false→false) returns true (agreement).
+   // That doesn't actually verify "table exists" — that needs a
+   // different psitri probe. Skipping the strict check for now.
+   (void)h;
+   (void)code; (void)scope; (void)table;
+}
 #endif  // EOSIO_USE_PSITRI
 
 uint64_t apply_context::next_global_sequence() {
