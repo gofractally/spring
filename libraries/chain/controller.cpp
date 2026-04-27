@@ -1017,6 +1017,13 @@ struct controller_impl {
    thread_local static vm::wasm_allocator wasm_alloc; // a copy for main thread and each read-only thread
 #endif
    wasm_interface wasmif;
+#if defined(EOSIO_USE_PSITRI)
+   /// Side-by-side psitri contract database. chainbase remains canonical;
+   /// every db_*_i64 / db_idx_* call is mirrored here and reads compared.
+   /// shared_ptr is type-erased so this TU doesn't need to see psitri's
+   /// NEON-using internals.
+   std::shared_ptr<psitri_glue::handle> psitri_db;
+#endif
    app_window_type app_window = app_window_type::write;
 
    typedef pair<scope_name,action_name>                   handler_key;
@@ -1344,6 +1351,14 @@ struct controller_impl {
     main_thread_timer(timer), // assumes constructor is called from main thread
     wasmif( conf.wasm_runtime, conf.eosvmoc_tierup, db, main_thread_timer, conf.state_dir, conf.eosvmoc_config, !conf.profile_accounts.empty() )
    {
+#if defined(EOSIO_USE_PSITRI)
+      // Open the psitri shadow database alongside chainbase. Path:
+      //   <state_dir>/psitri-shadow/.
+      // Held open for the controller's lifetime; per-block / per-trx
+      // begin/commit/abort hook into chainbase's undo session machinery.
+      psitri_db = psitri_glue::open(cfg.state_dir / "psitri-shadow");
+      psitri_glue::begin(*psitri_db);
+#endif
       assert(cfg.chain_thread_pool_size > 0);
       thread_pool.start( cfg.chain_thread_pool_size, [this]( const fc::exception& e ) {
          elog( "Exception in chain thread pool, exiting: ${e}", ("e", e.to_detail_string()) );
@@ -5213,6 +5228,10 @@ void controller::startup(std::function<void()> shutdown, std::function<bool()> c
 const chainbase::database& controller::db()const { return my->db; }
 
 chainbase::database& controller::mutable_db()const { return my->db; }
+
+#if defined(EOSIO_USE_PSITRI)
+psitri_glue::handle& controller::mutable_psitri_db()const { return *my->psitri_db; }
+#endif
 
 void controller::preactivate_feature( const digest_type& feature_digest, bool is_trx_transient ) {
    const auto& pfs = my->protocol_features.get_protocol_feature_set();

@@ -11,6 +11,9 @@
 #include <eosio/chain/vote_message.hpp>
 #include <eosio/chain/finalizer.hpp>
 #include <eosio/chain/peer_keys_db.hpp>
+#if defined(EOSIO_USE_PSITRI)
+#include <eosio/chain/psitri_glue.hpp>
+#endif
 
 #include <chainbase/pinnable_mapped_file.hpp>
 
@@ -255,6 +258,15 @@ namespace eosio::chain {
          boost::asio::io_context& get_thread_pool();
 
          const chainbase::database& db()const;
+
+#if defined(EOSIO_USE_PSITRI)
+         /// Shadow contract database (psitri-backed). chainbase remains
+         /// canonical; this handle is wired by webassembly/database.cpp's
+         /// shadow logic to validate every read and mirror every write.
+         /// Opaque handle — full type lives in `psitri_glue.cpp` to keep
+         /// psitri's NEON includes out of softfloat-using TUs.
+         class psitri_glue::handle&  mutable_psitri_db() const;
+#endif
 
          const account_object&                 get_account( account_name n )const;
          const global_property_object&         get_global_properties()const;

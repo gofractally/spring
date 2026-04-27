@@ -16,6 +16,25 @@ add_subdirectory( builtins )
 add_subdirectory( softfloat )
 add_subdirectory( wasm-jit )
 add_subdirectory( chainbase )
+
+# chain-psitri: opt-in psitri-backed contract database. When enabled,
+# eosio_chain links against `chain_psitri` (header-only) and `psitri`
+# (built from PSITRI_ROOT). apply_context routes db_*_i64 / db_idx_*
+# through chain_psitri::contract_db when the runtime flag is set.
+option(EOSIO_USE_PSITRI "Build with the psitri contract-database backend" OFF)
+if(EOSIO_USE_PSITRI)
+    if(NOT PSITRI_ROOT)
+        set(PSITRI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../psitri-merge"
+            CACHE PATH "psitri-merge checkout path")
+    endif()
+    if(NOT EXISTS "${PSITRI_ROOT}/CMakeLists.txt")
+        message(FATAL_ERROR
+            "EOSIO_USE_PSITRI=ON but PSITRI_ROOT='${PSITRI_ROOT}' has no CMakeLists.txt. "
+            "Set -DPSITRI_ROOT=/path/to/psitri-merge.")
+    endif()
+    set(CHAIN_PSITRI_BUILD_TESTS ON CACHE BOOL "" FORCE)
+    add_subdirectory( chain-psitri )
+endif()
 set(APPBASE_ENABLE_AUTO_VERSION OFF CACHE BOOL "enable automatic discovery of version via 'git describe'")
 add_subdirectory( appbase )
 add_subdirectory( custom_appbase )

@@ -147,6 +147,22 @@ target_link_libraries( eosio_chain PUBLIC bn256 fc chainbase eosio_rapidjson Log
                        Boost::signals2 Boost::hana Boost::property_tree Boost::multi_index Boost::asio Boost::lockfree
                        Boost::assign Boost::accumulators Boost::rational
                      )
+
+if(EOSIO_USE_PSITRI)
+   target_compile_definitions( eosio_chain PUBLIC EOSIO_USE_PSITRI )
+   # `chain_psitri` only links into a single PIMPL TU (psitri_glue.cpp) so
+   # psitri's `<arm_neon.h>` includes don't leak into spring's softfloat-
+   # using TUs. We mark psitri_glue.cpp as the only source that links to
+   # chain_psitri by adding it to a small static lib.
+   add_library(eosio_chain_psitri_glue STATIC psitri_glue.cpp)
+   target_link_libraries(eosio_chain_psitri_glue PRIVATE chain_psitri)
+   target_include_directories(eosio_chain_psitri_glue PUBLIC
+       "${CMAKE_CURRENT_SOURCE_DIR}/include"
+       "${CMAKE_CURRENT_BINARY_DIR}/include"
+   )
+   target_link_libraries(eosio_chain_psitri_glue PUBLIC fc chainbase)
+   target_link_libraries(eosio_chain PUBLIC eosio_chain_psitri_glue)
+endif()
 target_include_directories( eosio_chain
                             PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_BINARY_DIR}/include"
                                    "${CMAKE_CURRENT_SOURCE_DIR}/../wasm-jit/Include"
