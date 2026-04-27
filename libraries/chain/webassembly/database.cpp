@@ -139,12 +139,22 @@ namespace eosio { namespace chain { namespace webassembly {
     * interface for uint128_t secondary
     */
    int32_t interface::db_idx128_store( uint64_t scope, uint64_t table, uint64_t payer, uint64_t id, legacy_ptr<const uint128_t> secondary ) {
-      return context.idx128.store( scope, table, account_name(payer), id, *secondary );
+      const int32_t r = context.idx128.store( scope, table, account_name(payer), id, *secondary );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx128_store(r);
+#endif
+      return r;
    }
    void interface::db_idx128_update( int32_t iterator, uint64_t payer, legacy_ptr<const uint128_t> secondary ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx128_update(iterator, account_name(payer), &(*secondary));
+#endif
       return context.idx128.update( iterator, account_name(payer), *secondary );
    }
    void interface::db_idx128_remove( int32_t iterator ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_before_idx128_remove(iterator);
+#endif
       return context.idx128.remove( iterator );
    }
    int32_t interface::db_idx128_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const uint128_t> secondary, legacy_ptr<uint64_t> primary ) {
@@ -184,16 +194,26 @@ namespace eosio { namespace chain { namespace webassembly {
                     db_api_exception,
                     "invalid size of secondary key array for idx256: given ${given} bytes but expected ${expected} bytes",
                     ("given",data.size())("expected", idx256_array_size) );
-      return context.idx256.store(scope, table, account_name(payer), id, data.data());
+      const int32_t r = context.idx256.store(scope, table, account_name(payer), id, data.data());
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx256_store(r);
+#endif
+      return r;
    }
    void interface::db_idx256_update( int32_t iterator, uint64_t payer, legacy_span<const uint128_t> data ) {
       EOS_ASSERT( data.size() == idx256_array_size,
                     db_api_exception,
                     "invalid size of secondary key array for idx256: given ${given} bytes but expected ${expected} bytes",
                     ("given",data.size())("expected", idx256_array_size) );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx256_update(iterator, account_name(payer), data.data());
+#endif
       return context.idx256.update(iterator, account_name(payer), data.data());
    }
    void interface::db_idx256_remove( int32_t iterator ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_before_idx256_remove(iterator);
+#endif
       return context.idx256.remove(iterator);
    }
    int32_t interface::db_idx256_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_span<const uint128_t> data, legacy_ptr<uint64_t> primary ) {
@@ -244,12 +264,22 @@ namespace eosio { namespace chain { namespace webassembly {
     * interface for double secondary
     */
    int32_t interface::db_idx_double_store( uint64_t scope, uint64_t table, uint64_t payer, uint64_t id, legacy_ptr<const float64_t> secondary ) {
-      return context.idx_double.store( scope, table, account_name(payer), id, *secondary );
+      const int32_t r = context.idx_double.store( scope, table, account_name(payer), id, *secondary );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx_double_store(r);
+#endif
+      return r;
    }
    void interface::db_idx_double_update( int32_t iterator, uint64_t payer, legacy_ptr<const float64_t> secondary ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx_double_update(iterator, account_name(payer), &(*secondary));
+#endif
       return context.idx_double.update( iterator, account_name(payer), *secondary );
    }
    void interface::db_idx_double_remove( int32_t iterator ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_before_idx_double_remove(iterator);
+#endif
       return context.idx_double.remove( iterator );
    }
    int32_t interface::db_idx_double_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const float64_t> secondary, legacy_ptr<uint64_t> primary ) {
@@ -284,12 +314,22 @@ namespace eosio { namespace chain { namespace webassembly {
     * interface for long double secondary
     */
    int32_t interface::db_idx_long_double_store( uint64_t scope, uint64_t table, uint64_t payer, uint64_t id, legacy_ptr<const float128_t> secondary ) {
-      return context.idx_long_double.store( scope, table, account_name(payer), id, *secondary );
+      const int32_t r = context.idx_long_double.store( scope, table, account_name(payer), id, *secondary );
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx_ldouble_store(r);
+#endif
+      return r;
    }
    void interface::db_idx_long_double_update( int32_t iterator, uint64_t payer, legacy_ptr<const float128_t> secondary ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_after_idx_ldouble_update(iterator, account_name(payer), &(*secondary));
+#endif
       return context.idx_long_double.update( iterator, account_name(payer), *secondary );
    }
    void interface::db_idx_long_double_remove( int32_t iterator ) {
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_before_idx_ldouble_remove(iterator);
+#endif
       return context.idx_long_double.remove( iterator );
    }
    int32_t interface::db_idx_long_double_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const float128_t> secondary, legacy_ptr<uint64_t> primary ) {

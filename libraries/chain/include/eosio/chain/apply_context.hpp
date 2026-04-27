@@ -618,6 +618,26 @@ class apply_context {
       void psitri_shadow_validate_idx64_find_primary( name code, name scope, name table,
                                                       uint64_t primary,
                                                       int chainbase_handle, uint64_t out_secondary );
+
+      // idx128 / idx256 / idx_double / idx_long_double — write mirroring
+      // only for now. `sec_bytes` points at the raw secondary value
+      // (16 / 32 / 8 / 16 bytes). Read comparisons land alongside the
+      // idx64 variants when needed.
+      void psitri_shadow_after_idx128_store ( int chainbase_handle );
+      void psitri_shadow_after_idx128_update( int chainbase_handle, account_name payer, const void* sec_16 );
+      void psitri_shadow_before_idx128_remove( int chainbase_handle );
+
+      void psitri_shadow_after_idx256_store ( int chainbase_handle );
+      void psitri_shadow_after_idx256_update( int chainbase_handle, account_name payer, const void* sec_32 );
+      void psitri_shadow_before_idx256_remove( int chainbase_handle );
+
+      void psitri_shadow_after_idx_double_store ( int chainbase_handle );
+      void psitri_shadow_after_idx_double_update( int chainbase_handle, account_name payer, const void* sec_8 );
+      void psitri_shadow_before_idx_double_remove( int chainbase_handle );
+
+      void psitri_shadow_after_idx_ldouble_store ( int chainbase_handle );
+      void psitri_shadow_after_idx_ldouble_update( int chainbase_handle, account_name payer, const void* sec_16 );
+      void psitri_shadow_before_idx_ldouble_remove( int chainbase_handle );
 #endif
 
    private:

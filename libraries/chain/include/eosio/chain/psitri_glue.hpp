@@ -161,4 +161,45 @@ bool shadow_compare_idx64_find_primary(const handle& h,
                                        bool          expected_present,
                                        std::uint64_t expected_secondary);
 
+// ── Other secondary types (write-mirror only, for now) ─────────
+//
+// Each takes a raw 16/32/8/16 byte secondary blob whose layout matches
+// the corresponding chain_psitri::secondary_index<T> instantiation:
+//   idx128       — 16 bytes (__uint128_t in host byte order)
+//   idx256       — 32 bytes (std::array<__uint128_t,2>, host byte order)
+//   idx_double   — 8 bytes  (raw IEEE 754 binary64 bits)
+//   idx_long_double — 16 bytes (softfloat float128_t::v[2] layout)
+//
+// Read comparisons (find_secondary / find_primary equivalents) are not
+// yet wired — identical structure to idx64, will be added when the
+// workload demands it.
+
+void shadow_idx128_store    (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t payer, std::uint64_t primary, const void* sec_16);
+bool shadow_idx128_update   (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t payer, std::uint64_t primary, const void* sec_16);
+bool shadow_idx128_remove   (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t primary);
+
+void shadow_idx256_store    (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t payer, std::uint64_t primary, const void* sec_32);
+bool shadow_idx256_update   (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t payer, std::uint64_t primary, const void* sec_32);
+bool shadow_idx256_remove   (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t primary);
+
+void shadow_idx_double_store (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t payer, std::uint64_t primary, const void* sec_8);
+bool shadow_idx_double_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t payer, std::uint64_t primary, const void* sec_8);
+bool shadow_idx_double_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary);
+
+void shadow_idx_ldouble_store (handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                               std::uint64_t payer, std::uint64_t primary, const void* sec_16);
+bool shadow_idx_ldouble_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                               std::uint64_t payer, std::uint64_t primary, const void* sec_16);
+bool shadow_idx_ldouble_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                               std::uint64_t primary);
+
 }  // namespace eosio::chain::psitri_glue

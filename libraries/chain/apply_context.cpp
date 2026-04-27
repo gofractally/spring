@@ -1229,6 +1229,118 @@ void apply_context::psitri_shadow_validate_idx64_find_primary(
    EOS_ASSERT(ok, table_operation_not_permitted,
               "psitri shadow divergence: idx64.find_primary mismatch");
 }
+
+// ── idx128 ──────────────────────────────────────────────────────
+
+void apply_context::psitri_shadow_after_idx128_store( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx128.get_object(chainbase_handle);
+   const auto& tab = idx128.get_table_for_iterator(chainbase_handle);
+   psitri_glue::shadow_idx128_store(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       account_name(obj.payer).to_uint64_t(), obj.primary_key, &obj.secondary_key);
+}
+void apply_context::psitri_shadow_after_idx128_update( int chainbase_handle, account_name payer, const void* sec_16 ) {
+   const auto& obj = idx128.get_object(chainbase_handle);
+   const auto& tab = idx128.get_table_for_iterator(chainbase_handle);
+   const account_name effective_payer = (payer == account_name()) ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_idx128_update(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(), obj.primary_key, sec_16);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx128.update");
+}
+void apply_context::psitri_shadow_before_idx128_remove( int chainbase_handle ) {
+   const auto& obj = idx128.get_object(chainbase_handle);
+   const auto& tab = idx128.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_idx128_remove(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx128.remove");
+}
+
+// ── idx256 ──────────────────────────────────────────────────────
+
+void apply_context::psitri_shadow_after_idx256_store( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx256.get_object(chainbase_handle);
+   const auto& tab = idx256.get_table_for_iterator(chainbase_handle);
+   psitri_glue::shadow_idx256_store(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       account_name(obj.payer).to_uint64_t(), obj.primary_key, obj.secondary_key.data());
+}
+void apply_context::psitri_shadow_after_idx256_update( int chainbase_handle, account_name payer, const void* sec_32 ) {
+   const auto& obj = idx256.get_object(chainbase_handle);
+   const auto& tab = idx256.get_table_for_iterator(chainbase_handle);
+   const account_name effective_payer = (payer == account_name()) ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_idx256_update(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(), obj.primary_key, sec_32);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx256.update");
+}
+void apply_context::psitri_shadow_before_idx256_remove( int chainbase_handle ) {
+   const auto& obj = idx256.get_object(chainbase_handle);
+   const auto& tab = idx256.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_idx256_remove(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx256.remove");
+}
+
+// ── idx_double ──────────────────────────────────────────────────
+
+void apply_context::psitri_shadow_after_idx_double_store( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx_double.get_object(chainbase_handle);
+   const auto& tab = idx_double.get_table_for_iterator(chainbase_handle);
+   psitri_glue::shadow_idx_double_store(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       account_name(obj.payer).to_uint64_t(), obj.primary_key, &obj.secondary_key);
+}
+void apply_context::psitri_shadow_after_idx_double_update( int chainbase_handle, account_name payer, const void* sec_8 ) {
+   const auto& obj = idx_double.get_object(chainbase_handle);
+   const auto& tab = idx_double.get_table_for_iterator(chainbase_handle);
+   const account_name effective_payer = (payer == account_name()) ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_idx_double_update(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(), obj.primary_key, sec_8);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx_double.update");
+}
+void apply_context::psitri_shadow_before_idx_double_remove( int chainbase_handle ) {
+   const auto& obj = idx_double.get_object(chainbase_handle);
+   const auto& tab = idx_double.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_idx_double_remove(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx_double.remove");
+}
+
+// ── idx_long_double ─────────────────────────────────────────────
+
+void apply_context::psitri_shadow_after_idx_ldouble_store( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx_long_double.get_object(chainbase_handle);
+   const auto& tab = idx_long_double.get_table_for_iterator(chainbase_handle);
+   psitri_glue::shadow_idx_ldouble_store(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       account_name(obj.payer).to_uint64_t(), obj.primary_key, &obj.secondary_key);
+}
+void apply_context::psitri_shadow_after_idx_ldouble_update( int chainbase_handle, account_name payer, const void* sec_16 ) {
+   const auto& obj = idx_long_double.get_object(chainbase_handle);
+   const auto& tab = idx_long_double.get_table_for_iterator(chainbase_handle);
+   const account_name effective_payer = (payer == account_name()) ? account_name(obj.payer) : payer;
+   const bool ok = psitri_glue::shadow_idx_ldouble_update(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       effective_payer.to_uint64_t(), obj.primary_key, sec_16);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx_long_double.update");
+}
+void apply_context::psitri_shadow_before_idx_ldouble_remove( int chainbase_handle ) {
+   const auto& obj = idx_long_double.get_object(chainbase_handle);
+   const auto& tab = idx_long_double.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_idx_ldouble_remove(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx_long_double.remove");
+}
 #endif  // EOSIO_USE_PSITRI
 
 uint64_t apply_context::next_global_sequence() {

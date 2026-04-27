@@ -178,4 +178,135 @@ bool shadow_compare_idx64_find_primary(const handle& h,
    return true;
 }
 
+// ── idx128 / idx256 / idx_double / idx_long_double ──────────────
+//
+// Each follows the same pattern as idx64 above. Templated helpers
+// keep the per-type stamping mechanical.
+
+namespace {
+
+template <typename Idx, typename SecValue>
+void store_impl(Idx& idx, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                std::uint64_t payer, std::uint64_t primary, const SecValue& sec)
+{
+   idx.store(code, scope, table, payer, primary, sec);
+}
+
+template <typename Idx, typename SecValue>
+bool update_impl(Idx& idx, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                 std::uint64_t payer, std::uint64_t primary, const SecValue& sec)
+{
+   SecValue tmp{};
+   const int found = idx.find_primary(code, scope, table, tmp, primary);
+   if (found < 0 || found == idx.end_secondary(code, scope, table))
+      return false;
+   idx.update(found, payer, sec);
+   return true;
+}
+
+template <typename Idx, typename SecValue>
+bool remove_impl(Idx& idx, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                 std::uint64_t primary)
+{
+   SecValue tmp{};
+   const int found = idx.find_primary(code, scope, table, tmp, primary);
+   if (found < 0 || found == idx.end_secondary(code, scope, table))
+      return false;
+   idx.remove(found);
+   return true;
+}
+
+}  // namespace
+
+#if defined(__SIZEOF_INT128__)
+void shadow_idx128_store(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                         std::uint64_t payer, std::uint64_t primary, const void* sec_16)
+{
+   __uint128_t sec; std::memcpy(&sec, sec_16, 16);
+   store_impl(h.db().idx128(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx128_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                          std::uint64_t payer, std::uint64_t primary, const void* sec_16)
+{
+   __uint128_t sec; std::memcpy(&sec, sec_16, 16);
+   return update_impl(h.db().idx128(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx128_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                          std::uint64_t primary)
+{
+   return remove_impl<decltype(h.db().idx128()), __uint128_t>(
+       h.db().idx128(), code, scope, table, primary);
+}
+
+void shadow_idx256_store(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                         std::uint64_t payer, std::uint64_t primary, const void* sec_32)
+{
+   std::array<__uint128_t, 2> sec; std::memcpy(&sec, sec_32, 32);
+   store_impl(h.db().idx256(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx256_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                          std::uint64_t payer, std::uint64_t primary, const void* sec_32)
+{
+   std::array<__uint128_t, 2> sec; std::memcpy(&sec, sec_32, 32);
+   return update_impl(h.db().idx256(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx256_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                          std::uint64_t primary)
+{
+   return remove_impl<decltype(h.db().idx256()), std::array<__uint128_t, 2>>(
+       h.db().idx256(), code, scope, table, primary);
+}
+#else
+// Stubs for platforms without __uint128_t — no shadow, chainbase only.
+void shadow_idx128_store(handle&, std::uint64_t, std::uint64_t, std::uint64_t,
+                         std::uint64_t, std::uint64_t, const void*) {}
+bool shadow_idx128_update(handle&, std::uint64_t, std::uint64_t, std::uint64_t,
+                          std::uint64_t, std::uint64_t, const void*) { return true; }
+bool shadow_idx128_remove(handle&, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t) { return true; }
+void shadow_idx256_store(handle&, std::uint64_t, std::uint64_t, std::uint64_t,
+                         std::uint64_t, std::uint64_t, const void*) {}
+bool shadow_idx256_update(handle&, std::uint64_t, std::uint64_t, std::uint64_t,
+                          std::uint64_t, std::uint64_t, const void*) { return true; }
+bool shadow_idx256_remove(handle&, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t) { return true; }
+#endif
+
+void shadow_idx_double_store(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t payer, std::uint64_t primary, const void* sec_8)
+{
+   double sec; std::memcpy(&sec, sec_8, 8);
+   store_impl(h.db().idx_double(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx_double_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t payer, std::uint64_t primary, const void* sec_8)
+{
+   double sec; std::memcpy(&sec, sec_8, 8);
+   return update_impl(h.db().idx_double(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx_double_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary)
+{
+   return remove_impl<decltype(h.db().idx_double()), double>(
+       h.db().idx_double(), code, scope, table, primary);
+}
+
+void shadow_idx_ldouble_store(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t payer, std::uint64_t primary, const void* sec_16)
+{
+   chain_psitri::contract_db::softfloat_f128 sec; std::memcpy(&sec, sec_16, 16);
+   store_impl(h.db().idx_long_double(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx_ldouble_update(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                               std::uint64_t payer, std::uint64_t primary, const void* sec_16)
+{
+   chain_psitri::contract_db::softfloat_f128 sec; std::memcpy(&sec, sec_16, 16);
+   return update_impl(h.db().idx_long_double(), code, scope, table, payer, primary, sec);
+}
+bool shadow_idx_ldouble_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                               std::uint64_t primary)
+{
+   return remove_impl<decltype(h.db().idx_long_double()),
+                      chain_psitri::contract_db::softfloat_f128>(
+       h.db().idx_long_double(), code, scope, table, primary);
+}
+
 }  // namespace eosio::chain::psitri_glue
