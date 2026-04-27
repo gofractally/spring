@@ -309,4 +309,112 @@ bool shadow_idx_ldouble_remove(handle& h, std::uint64_t code, std::uint64_t scop
        h.db().idx_long_double(), code, scope, table, primary);
 }
 
+// ── Position-validation helpers ────────────────────────────────
+
+namespace {
+
+template <typename Idx, typename SecValue, typename Eq>
+bool compare_at_impl(Idx& idx,
+                     std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                     std::uint64_t primary,
+                     std::uint64_t expected_payer,
+                     const SecValue& expected_sec,
+                     Eq&& eq)
+{
+   SecValue sec_out{};
+   const int found = idx.find_primary(code, scope, table, sec_out, primary);
+   if (found < 0 || found == idx.end_secondary(code, scope, table))
+      return false;  // psitri doesn't have this row
+   const auto& row = idx.peek_row(found);
+   if (row.payer != expected_payer)
+      return false;
+   return eq(sec_out, expected_sec);
+}
+
+}  // namespace
+
+bool shadow_compare_idx64_at(const handle& h,
+                             std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t primary,
+                             std::uint64_t expected_payer, std::uint64_t expected_secondary)
+{
+   auto& mh = const_cast<handle&>(h);
+   return compare_at_impl(mh.db().idx64(), code, scope, table, primary,
+                          expected_payer, expected_secondary,
+                          [](std::uint64_t a, std::uint64_t b) { return a == b; });
+}
+
+bool shadow_compare_idx128_at(const handle& h,
+                              std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary, std::uint64_t expected_payer,
+                              const void* expected_sec_16)
+{
+#if defined(__SIZEOF_INT128__)
+   auto& mh = const_cast<handle&>(h);
+   __uint128_t exp; std::memcpy(&exp, expected_sec_16, 16);
+   return compare_at_impl(mh.db().idx128(), code, scope, table, primary,
+                          expected_payer, exp,
+                          [](__uint128_t a, __uint128_t b) { return a == b; });
+#else
+   (void)h; (void)code; (void)scope; (void)table; (void)primary;
+   (void)expected_payer; (void)expected_sec_16;
+   return true;
+#endif
+}
+
+bool shadow_compare_idx256_at(const handle& h,
+                              std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary, std::uint64_t expected_payer,
+                              const void* expected_sec_32)
+{
+#if defined(__SIZEOF_INT128__)
+   auto& mh = const_cast<handle&>(h);
+   std::array<__uint128_t, 2> exp; std::memcpy(&exp, expected_sec_32, 32);
+   return compare_at_impl(mh.db().idx256(), code, scope, table, primary,
+                          expected_payer, exp,
+                          [](const std::array<__uint128_t, 2>& a, const std::array<__uint128_t, 2>& b) {
+                             return a[0] == b[0] && a[1] == b[1];
+                          });
+#else
+   (void)h; (void)code; (void)scope; (void)table; (void)primary;
+   (void)expected_payer; (void)expected_sec_32;
+   return true;
+#endif
+}
+
+bool shadow_compare_idx_double_at(const handle& h,
+                                  std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                  std::uint64_t primary, std::uint64_t expected_payer,
+                                  const void* expected_sec_8)
+{
+   auto& mh = const_cast<handle&>(h);
+   double exp; std::memcpy(&exp, expected_sec_8, 8);
+   return compare_at_impl(mh.db().idx_double(), code, scope, table, primary,
+                          expected_payer, exp,
+                          [](double a, double b) {
+                             // Bit-equal compare so -0/+0 and NaN payloads
+                             // don't get conflated with float-equality rules.
+                             std::uint64_t ab, bb;
+                             std::memcpy(&ab, &a, 8);
+                             std::memcpy(&bb, &b, 8);
+                             return ab == bb;
+                          });
+}
+
+bool shadow_compare_idx_ldouble_at(const handle& h,
+                                   std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                   std::uint64_t primary, std::uint64_t expected_payer,
+                                   const void* expected_sec_16)
+{
+   auto& mh = const_cast<handle&>(h);
+   chain_psitri::contract_db::softfloat_f128 exp;
+   std::memcpy(&exp, expected_sec_16, 16);
+   return compare_at_impl(mh.db().idx_long_double(), code, scope, table, primary,
+                          expected_payer, exp,
+                          [](const chain_psitri::contract_db::softfloat_f128& a,
+                             const chain_psitri::contract_db::softfloat_f128& b) {
+                             return a.v[0] == b.v[0] && a.v[1] == b.v[1];
+                          });
+}
+
 }  // namespace eosio::chain::psitri_glue

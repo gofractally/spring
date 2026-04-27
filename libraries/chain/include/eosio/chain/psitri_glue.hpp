@@ -202,4 +202,43 @@ bool shadow_idx_ldouble_update(handle& h, std::uint64_t code, std::uint64_t scop
 bool shadow_idx_ldouble_remove(handle& h, std::uint64_t code, std::uint64_t scope, std::uint64_t table,
                                std::uint64_t primary);
 
+// ── Position-validation helpers ────────────────────────────────
+//
+// Each takes the chainbase-canonical row identity at the iterator's
+// current position and verifies chain_psitri has the same row with
+// the same payer + secondary value. Used for read intrinsics that
+// return a positive iterator handle (find_*, lower/upper bound,
+// next/previous): callers extract identity from chainbase and pass
+// it here for psitri agreement.
+
+bool shadow_compare_idx64_at(const handle& h,
+                             std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                             std::uint64_t primary,
+                             std::uint64_t expected_payer,
+                             std::uint64_t expected_secondary);
+
+bool shadow_compare_idx128_at(const handle& h,
+                              std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary,
+                              std::uint64_t expected_payer,
+                              const void*   expected_sec_16);
+
+bool shadow_compare_idx256_at(const handle& h,
+                              std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                              std::uint64_t primary,
+                              std::uint64_t expected_payer,
+                              const void*   expected_sec_32);
+
+bool shadow_compare_idx_double_at(const handle& h,
+                                  std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                  std::uint64_t primary,
+                                  std::uint64_t expected_payer,
+                                  const void*   expected_sec_8);
+
+bool shadow_compare_idx_ldouble_at(const handle& h,
+                                   std::uint64_t code, std::uint64_t scope, std::uint64_t table,
+                                   std::uint64_t primary,
+                                   std::uint64_t expected_payer,
+                                   const void*   expected_sec_16);
+
 }  // namespace eosio::chain::psitri_glue

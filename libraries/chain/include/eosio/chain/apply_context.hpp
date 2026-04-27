@@ -638,6 +638,19 @@ class apply_context {
       void psitri_shadow_after_idx_ldouble_store ( int chainbase_handle );
       void psitri_shadow_after_idx_ldouble_update( int chainbase_handle, account_name payer, const void* sec_16 );
       void psitri_shadow_before_idx_ldouble_remove( int chainbase_handle );
+
+      // Position-validators for read intrinsics. Each takes the
+      // chainbase iterator handle returned by the read op and asserts
+      // chain_psitri has the same row at the same (code,scope,table,
+      // primary) with matching payer + secondary. For end iterators
+      // (handle < -1) the check is currently a no-op (table existence
+      // detection on the psitri side would need a dedicated probe).
+      void psitri_shadow_validate_kv_at_iterator   ( int chainbase_handle );
+      void psitri_shadow_validate_idx64_at_iterator( int chainbase_handle );
+      void psitri_shadow_validate_idx128_at_iterator( int chainbase_handle );
+      void psitri_shadow_validate_idx256_at_iterator( int chainbase_handle );
+      void psitri_shadow_validate_idx_double_at_iterator( int chainbase_handle );
+      void psitri_shadow_validate_idx_ldouble_at_iterator( int chainbase_handle );
 #endif
 
    private:

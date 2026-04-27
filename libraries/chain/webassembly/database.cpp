@@ -42,10 +42,18 @@ namespace eosio { namespace chain { namespace webassembly {
       return n;
    }
    int32_t interface::db_next_i64( int32_t itr, legacy_ptr<uint64_t> primary ) {
-      return context.db_next_i64(itr, *primary);
+      const int32_t r = context.db_next_i64(itr, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_kv_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_previous_i64( int32_t itr, legacy_ptr<uint64_t> primary ) {
-      return context.db_previous_i64(itr, *primary);
+      const int32_t r = context.db_previous_i64(itr, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_kv_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_find_i64( uint64_t code, uint64_t scope, uint64_t table, uint64_t id ) {
       const int32_t r = context.db_find_i64( name(code), name(scope), name(table), id );
@@ -116,22 +124,36 @@ namespace eosio { namespace chain { namespace webassembly {
       const int32_t ret = context.idx64.lowerbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<uint64_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_at_iterator(ret);
+#endif
       return ret;
    }
    int32_t interface::db_idx64_upperbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint64_t> secondary, legacy_ptr<uint64_t> primary ) {
       const int32_t ret = context.idx64.upperbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<uint64_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_at_iterator(ret);
+#endif
       return ret;
    }
    int32_t interface::db_idx64_end( uint64_t code, uint64_t scope, uint64_t table ) {
       return context.idx64.end_secondary(code, scope, table);
    }
    int32_t interface::db_idx64_next( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx64.next_secondary(iterator, *primary);
+      const int32_t r = context.idx64.next_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx64_previous( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx64.previous_secondary(iterator, *primary);
+      const int32_t r = context.idx64.previous_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx64_at_iterator(r);
+#endif
+      return r;
    }
 
 
@@ -158,31 +180,53 @@ namespace eosio { namespace chain { namespace webassembly {
       return context.idx128.remove( iterator );
    }
    int32_t interface::db_idx128_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const uint128_t> secondary, legacy_ptr<uint64_t> primary ) {
-      return context.idx128.find_secondary(code, scope, table, *secondary, *primary);
+      const int32_t r = context.idx128.find_secondary(code, scope, table, *secondary, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx128_find_primary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint128_t> secondary, uint64_t primary ) {
-      return context.idx128.find_primary(code, scope, table, *secondary, primary);
+      const int32_t r = context.idx128.find_primary(code, scope, table, *secondary, primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx128_lowerbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint128_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx128.lowerbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<uint128_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx128_upperbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<uint128_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx128.upperbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<uint128_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx128_end( uint64_t code, uint64_t scope, uint64_t table ) {
       return context.idx128.end_secondary(code, scope, table);
    }
    int32_t interface::db_idx128_next( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx128.next_secondary(iterator, *primary);
+      const int32_t r = context.idx128.next_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx128_previous( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx128.previous_secondary(iterator, *primary);
+      const int32_t r = context.idx128.previous_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx128_at_iterator(r);
+#endif
+      return r;
    }
 
    /**
@@ -221,14 +265,22 @@ namespace eosio { namespace chain { namespace webassembly {
                     db_api_exception,
                     "invalid size of secondary key array for idx256: given ${given} bytes but expected ${expected} bytes",
                     ("given",data.size())("expected", idx256_array_size) );
-      return context.idx256.find_secondary(code, scope, table, data.data(), *primary);
+      const int32_t r = context.idx256.find_secondary(code, scope, table, data.data(), *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx256_find_primary( uint64_t code, uint64_t scope, uint64_t table, legacy_span<uint128_t> data, uint64_t primary ) {
       EOS_ASSERT( data.size() == idx256_array_size,
                     db_api_exception,
                     "invalid size of secondary key array for idx256: given ${given} bytes but expected ${expected} bytes",
                     ("given",data.size())("expected", idx256_array_size) );
-      return context.idx256.find_primary(code, scope, table, data.data(), primary);
+      const int32_t r = context.idx256.find_primary(code, scope, table, data.data(), primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx256_lowerbound( uint64_t code, uint64_t scope, uint64_t table, legacy_span<uint128_t> data, legacy_ptr<uint64_t> primary ) {
       EOS_ASSERT( data.size() == idx256_array_size,
@@ -238,6 +290,9 @@ namespace eosio { namespace chain { namespace webassembly {
       int32_t result = context.idx256.lowerbound_secondary(code, scope, table, data.data(), *primary);
       (void)legacy_span<uint128_t>(std::move(data));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx256_upperbound( uint64_t code, uint64_t scope, uint64_t table, legacy_span<uint128_t> data, legacy_ptr<uint64_t> primary ) {
@@ -248,16 +303,27 @@ namespace eosio { namespace chain { namespace webassembly {
       int32_t result = context.idx256.upperbound_secondary(code, scope, table, data.data(), *primary);
       (void)legacy_span<uint128_t>(std::move(data));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx256_end( uint64_t code, uint64_t scope, uint64_t table ) {
       return context.idx256.end_secondary(code, scope, table);
    }
    int32_t interface::db_idx256_next( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx256.next_secondary(iterator, *primary);
+      const int32_t r = context.idx256.next_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx256_previous( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx256.previous_secondary(iterator, *primary);
+      const int32_t r = context.idx256.previous_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx256_at_iterator(r);
+#endif
+      return r;
    }
 
    /**
@@ -283,31 +349,53 @@ namespace eosio { namespace chain { namespace webassembly {
       return context.idx_double.remove( iterator );
    }
    int32_t interface::db_idx_double_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const float64_t> secondary, legacy_ptr<uint64_t> primary ) {
-      return context.idx_double.find_secondary(code, scope, table, *secondary, *primary);
+      const int32_t r = context.idx_double.find_secondary(code, scope, table, *secondary, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_double_find_primary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float64_t> secondary, uint64_t primary ) {
-      return context.idx_double.find_primary(code, scope, table, *secondary, primary);
+      const int32_t r = context.idx_double.find_primary(code, scope, table, *secondary, primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_double_lowerbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float64_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx_double.lowerbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<float64_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx_double_upperbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float64_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx_double.upperbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<float64_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx_double_end( uint64_t code, uint64_t scope, uint64_t table ) {
       return context.idx_double.end_secondary(code, scope, table);
    }
    int32_t interface::db_idx_double_next( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx_double.next_secondary(iterator, *primary);
+      const int32_t r = context.idx_double.next_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_double_previous( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx_double.previous_secondary(iterator, *primary);
+      const int32_t r = context.idx_double.previous_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_double_at_iterator(r);
+#endif
+      return r;
    }
 
    /**
@@ -333,30 +421,52 @@ namespace eosio { namespace chain { namespace webassembly {
       return context.idx_long_double.remove( iterator );
    }
    int32_t interface::db_idx_long_double_find_secondary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<const float128_t> secondary, legacy_ptr<uint64_t> primary ) {
-      return context.idx_long_double.find_secondary(code, scope, table, *secondary, *primary);
+      const int32_t r = context.idx_long_double.find_secondary(code, scope, table, *secondary, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_long_double_find_primary( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float128_t> secondary, uint64_t primary ) {
-      return context.idx_long_double.find_primary(code, scope, table, *secondary, primary);
+      const int32_t r = context.idx_long_double.find_primary(code, scope, table, *secondary, primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_long_double_lowerbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float128_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx_long_double.lowerbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<float128_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx_long_double_upperbound( uint64_t code, uint64_t scope, uint64_t table, legacy_ptr<float128_t> secondary, legacy_ptr<uint64_t> primary ) {
       int32_t result = context.idx_long_double.upperbound_secondary(code, scope, table, *secondary, *primary);
       (void)legacy_ptr<float128_t>(std::move(secondary));
       (void)legacy_ptr<uint64_t>(std::move(primary));
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(result);
+#endif
       return result;
    }
    int32_t interface::db_idx_long_double_end( uint64_t code, uint64_t scope, uint64_t table ) {
       return context.idx_long_double.end_secondary(code, scope, table);
    }
    int32_t interface::db_idx_long_double_next( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx_long_double.next_secondary(iterator, *primary);
+      const int32_t r = context.idx_long_double.next_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(r);
+#endif
+      return r;
    }
    int32_t interface::db_idx_long_double_previous( int32_t iterator, legacy_ptr<uint64_t> primary ) {
-      return context.idx_long_double.previous_secondary(iterator, *primary);
+      const int32_t r = context.idx_long_double.previous_secondary(iterator, *primary);
+#if defined(EOSIO_USE_PSITRI)
+      context.psitri_shadow_validate_idx_ldouble_at_iterator(r);
+#endif
+      return r;
    }
 }}} // ns eosio::chain::webassembly

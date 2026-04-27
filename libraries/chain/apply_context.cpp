@@ -1341,6 +1341,92 @@ void apply_context::psitri_shadow_before_idx_ldouble_remove( int chainbase_handl
        obj.primary_key);
    EOS_ASSERT(ok, table_operation_not_permitted, "psitri shadow divergence: idx_long_double.remove");
 }
+
+// ── Position-validators (read intrinsics) ───────────────────────
+//
+// Each pulls the chainbase iterator's row identity and asserts
+// chain_psitri has the same row with matching payer + secondary.
+// Negative handles (table-not-found, end-iterators) skip the check
+// for now — a dedicated psitri table-existence probe would close
+// that gap.
+
+void apply_context::psitri_shadow_validate_kv_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const key_value_object& obj = keyval_cache.get(chainbase_handle);
+   const auto& tab = keyval_cache.get_table(obj.t_id);
+   const bool ok = psitri_glue::shadow_compare_row(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       std::string_view(obj.value.data(), obj.value.size()));
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: kv row at iterator");
+}
+
+void apply_context::psitri_shadow_validate_idx64_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx64.get_object(chainbase_handle);
+   const auto& tab = idx64.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_compare_idx64_at(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       obj.secondary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx64 row at iterator");
+}
+
+void apply_context::psitri_shadow_validate_idx128_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx128.get_object(chainbase_handle);
+   const auto& tab = idx128.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_compare_idx128_at(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       &obj.secondary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx128 row at iterator");
+}
+
+void apply_context::psitri_shadow_validate_idx256_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx256.get_object(chainbase_handle);
+   const auto& tab = idx256.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_compare_idx256_at(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       obj.secondary_key.data());
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx256 row at iterator");
+}
+
+void apply_context::psitri_shadow_validate_idx_double_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx_double.get_object(chainbase_handle);
+   const auto& tab = idx_double.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_compare_idx_double_at(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       &obj.secondary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx_double row at iterator");
+}
+
+void apply_context::psitri_shadow_validate_idx_ldouble_at_iterator( int chainbase_handle ) {
+   if (chainbase_handle < 0) return;
+   const auto& obj = idx_long_double.get_object(chainbase_handle);
+   const auto& tab = idx_long_double.get_table_for_iterator(chainbase_handle);
+   const bool ok = psitri_glue::shadow_compare_idx_ldouble_at(control.mutable_psitri_db(),
+       tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+       obj.primary_key,
+       account_name(obj.payer).to_uint64_t(),
+       &obj.secondary_key);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: idx_long_double row at iterator");
+}
 #endif  // EOSIO_USE_PSITRI
 
 uint64_t apply_context::next_global_sequence() {
