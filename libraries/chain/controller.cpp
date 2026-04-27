@@ -2292,15 +2292,46 @@ struct controller_impl {
    // psitri-shadow starts in lockstep with chainbase. Each row's
    // (code,scope,table) is resolved via the table_id_object referenced
    // by `row.t_id`.
+   //
+   // For a real EOS mainnet snapshot (~hundreds of millions of contract
+   // rows), this walk takes minutes. Progress is logged every 250 K
+   // rows so the operator can see the mirror is alive. After the mirror
+   // completes we commit + re-begin the outer psitri transaction so
+   // the snapshot data is durable on disk before any blocks apply.
    void mirror_contract_db_to_psitri() {
       if (!psitri_db) return;
       auto& h = *psitri_db;
 
-      contract_database_index_set::walk_indices([this, &h](auto utils) {
+      const auto start_time = fc::time_point::now();
+      auto       last_log   = start_time;
+      uint64_t   mirrored   = 0;
+
+      // Per-type counters for the final summary.
+      uint64_t kv_rows = 0;
+      uint64_t i64_rows = 0;
+      uint64_t i128_rows = 0;
+      uint64_t i256_rows = 0;
+      uint64_t fd_rows = 0;
+      uint64_t fld_rows = 0;
+
+      auto maybe_log_progress = [&]() {
+         constexpr uint64_t log_every_rows = 250'000;
+         if (mirrored % log_every_rows != 0) return;
+         const auto now = fc::time_point::now();
+         const auto elapsed_us = (now - start_time).count();
+         const auto rate = elapsed_us > 0
+             ? mirrored * uint64_t{1'000'000} / static_cast<uint64_t>(elapsed_us)
+             : 0u;
+         ilog("psitri mirror: ${m} rows mirrored, ${rate} rows/sec",
+              ("m", mirrored)("rate", rate));
+         last_log = now;
+      };
+
+      contract_database_index_set::walk_indices([&](auto utils) {
          using utils_t = decltype(utils);
          using value_t = typename decltype(utils)::index_t::value_type;
 
-         utils_t::walk(db, [this, &h](const value_t& row) {
+         utils_t::walk(db, [&](const value_t& row) {
             const auto& tab     = db.get<table_id_object>(row.t_id);
             const auto code     = tab.code.to_uint64_t();
             const auto scope    = tab.scope.to_uint64_t();
@@ -2314,19 +2345,46 @@ struct controller_impl {
                    .payer = payer, .primary = primary,
                    .value = std::string_view(row.value.data(), row.value.size())
                });
+               ++kv_rows;
             } else if constexpr (std::is_same_v<value_t, index64_object>) {
                psitri_glue::shadow_idx64_store(h, code, scope, table_n, payer, primary, row.secondary_key);
+               ++i64_rows;
             } else if constexpr (std::is_same_v<value_t, index128_object>) {
                psitri_glue::shadow_idx128_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+               ++i128_rows;
             } else if constexpr (std::is_same_v<value_t, index256_object>) {
                psitri_glue::shadow_idx256_store(h, code, scope, table_n, payer, primary, row.secondary_key.data());
+               ++i256_rows;
             } else if constexpr (std::is_same_v<value_t, index_double_object>) {
                psitri_glue::shadow_idx_double_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+               ++fd_rows;
             } else if constexpr (std::is_same_v<value_t, index_long_double_object>) {
                psitri_glue::shadow_idx_ldouble_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+               ++fld_rows;
             }
+
+            ++mirrored;
+            maybe_log_progress();
          });
       });
+
+      const auto total_us = (fc::time_point::now() - start_time).count();
+      ilog("psitri mirror complete: ${m} rows in ${s}s "
+           "(kv=${kv} i64=${i64} i128=${i128} i256=${i256} f64=${f64} f128=${f128})",
+           ("m", mirrored)("s", total_us / 1'000'000)
+           ("kv", kv_rows)("i64", i64_rows)("i128", i128_rows)
+           ("i256", i256_rows)("f64", fd_rows)("f128", fld_rows));
+
+      // Persist the mirrored state: commit the outer psitri transaction
+      // (which has been open since controller construction) so the
+      // snapshot rows are durable, then begin a fresh outer for the
+      // runtime block-apply path.
+      ilog("psitri mirror: committing outer transaction to persist snapshot...");
+      const auto commit_start = fc::time_point::now();
+      psitri_glue::commit(h);
+      psitri_glue::begin(h);
+      ilog("psitri mirror: durable in ${ms}ms",
+           ("ms", (fc::time_point::now() - commit_start).count() / 1000));
    }
 #endif
 
