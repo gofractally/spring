@@ -2327,44 +2327,57 @@ struct controller_impl {
          last_log = now;
       };
 
-      contract_database_index_set::walk_indices([&](auto utils) {
-         using utils_t = decltype(utils);
-         using value_t = typename decltype(utils)::index_t::value_type;
+      // Walk per-table-then-per-index instead of per-index-globally.
+      // Psitri's primary KV tree is keyed by (code, scope, table, primary),
+      // so inserting all rows for one (code,scope,table) in primary order
+      // before moving to the next table gives us much better locality on
+      // the COW trie — single-leaf inserts within a table, vs random
+      // leaf hits if we walked rows in chainbase's by_id (creation) order.
+      // Saves the per-row table_id_object lookup too.
+      index_utils<table_id_multi_index>::walk(db, [&](const table_id_object& tab) {
+         const auto code    = tab.code.to_uint64_t();
+         const auto scope   = tab.scope.to_uint64_t();
+         const auto table_n = tab.table.to_uint64_t();
 
-         utils_t::walk(db, [&](const value_t& row) {
-            const auto& tab     = db.get<table_id_object>(row.t_id);
-            const auto code     = tab.code.to_uint64_t();
-            const auto scope    = tab.scope.to_uint64_t();
-            const auto table_n  = tab.table.to_uint64_t();
-            const auto payer    = account_name(row.payer).to_uint64_t();
-            const auto primary  = row.primary_key;
+         contract_database_index_set::walk_indices([&](auto utils) {
+            using utils_t = decltype(utils);
+            using value_t = typename decltype(utils)::index_t::value_type;
+            using by_table_id_tag = object_to_table_id_tag_t<value_t>;
 
-            if constexpr (std::is_same_v<value_t, key_value_object>) {
-               psitri_glue::shadow_store_i64(h, psitri_glue::primary_row_view{
-                   .code = code, .scope = scope, .table = table_n,
-                   .payer = payer, .primary = primary,
-                   .value = std::string_view(row.value.data(), row.value.size())
-               });
-               ++kv_rows;
-            } else if constexpr (std::is_same_v<value_t, index64_object>) {
-               psitri_glue::shadow_idx64_store(h, code, scope, table_n, payer, primary, row.secondary_key);
-               ++i64_rows;
-            } else if constexpr (std::is_same_v<value_t, index128_object>) {
-               psitri_glue::shadow_idx128_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
-               ++i128_rows;
-            } else if constexpr (std::is_same_v<value_t, index256_object>) {
-               psitri_glue::shadow_idx256_store(h, code, scope, table_n, payer, primary, row.secondary_key.data());
-               ++i256_rows;
-            } else if constexpr (std::is_same_v<value_t, index_double_object>) {
-               psitri_glue::shadow_idx_double_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
-               ++fd_rows;
-            } else if constexpr (std::is_same_v<value_t, index_long_double_object>) {
-               psitri_glue::shadow_idx_ldouble_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
-               ++fld_rows;
-            }
+            const auto lo = boost::make_tuple(tab.id);
+            const auto hi = boost::make_tuple(table_id_object::id_type(tab.id._id + 1));
 
-            ++mirrored;
-            maybe_log_progress();
+            utils_t::template walk_range<by_table_id_tag>(db, lo, hi, [&](const value_t& row) {
+               const auto payer    = account_name(row.payer).to_uint64_t();
+               const auto primary  = row.primary_key;
+
+               if constexpr (std::is_same_v<value_t, key_value_object>) {
+                  psitri_glue::shadow_store_i64(h, psitri_glue::primary_row_view{
+                      .code = code, .scope = scope, .table = table_n,
+                      .payer = payer, .primary = primary,
+                      .value = std::string_view(row.value.data(), row.value.size())
+                  });
+                  ++kv_rows;
+               } else if constexpr (std::is_same_v<value_t, index64_object>) {
+                  psitri_glue::shadow_idx64_store(h, code, scope, table_n, payer, primary, row.secondary_key);
+                  ++i64_rows;
+               } else if constexpr (std::is_same_v<value_t, index128_object>) {
+                  psitri_glue::shadow_idx128_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+                  ++i128_rows;
+               } else if constexpr (std::is_same_v<value_t, index256_object>) {
+                  psitri_glue::shadow_idx256_store(h, code, scope, table_n, payer, primary, row.secondary_key.data());
+                  ++i256_rows;
+               } else if constexpr (std::is_same_v<value_t, index_double_object>) {
+                  psitri_glue::shadow_idx_double_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+                  ++fd_rows;
+               } else if constexpr (std::is_same_v<value_t, index_long_double_object>) {
+                  psitri_glue::shadow_idx_ldouble_store(h, code, scope, table_n, payer, primary, &row.secondary_key);
+                  ++fld_rows;
+               }
+
+               ++mirrored;
+               maybe_log_progress();
+            });
          });
       });
 
