@@ -99,6 +99,34 @@ bool shadow_compare_row(const handle&     h,
    return std::string_view(buf.data(), buf.size()) == expected_value;
 }
 
+void shadow_inspect_row(const handle& h,
+                        std::uint64_t code,
+                        std::uint64_t scope,
+                        std::uint64_t table,
+                        std::uint64_t primary,
+                        bool&         present,
+                        std::uint64_t& payer_out,
+                        std::string&   value_out)
+{
+   auto&     mh    = const_cast<handle&>(h);
+   const int found = mh.db().find_i64(code, scope, table, primary);
+   const int end   = mh.db().end_i64(code, scope, table);
+   if (found < 0 || found == end) {
+      present = false;
+      payer_out = 0;
+      value_out.clear();
+      return;
+   }
+   const auto& row = mh.db().peek_row(found);
+   present = true;
+   payer_out = row.payer;
+   value_out.resize(row.value_size);
+   if (row.value_size > 0) {
+      const int n = mh.db().get_i64(found, value_out.data(), row.value_size);
+      if (n < 0) value_out.clear();
+   }
+}
+
 bool shadow_compare_presence(const handle& h,
                              std::uint64_t code,
                              std::uint64_t scope,

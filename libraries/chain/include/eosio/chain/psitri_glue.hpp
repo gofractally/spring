@@ -102,6 +102,19 @@ bool shadow_compare_row(const handle&     h,
                         std::uint64_t     expected_payer,
                         std::string_view  expected_value);
 
+// Diagnostic: when shadow_compare_row returns false, this fills in
+// what psitri sees so the caller can log it. `present` true → psitri
+// has a row at (c,s,t,p); `payer_out` and `value_out` reflect that
+// row. `present` false → psitri has no such row.
+void shadow_inspect_row(const handle& h,
+                        std::uint64_t code,
+                        std::uint64_t scope,
+                        std::uint64_t table,
+                        std::uint64_t primary,
+                        bool&         present,
+                        std::uint64_t& payer_out,
+                        std::string&   value_out);
+
 // Verify that a row either exists or doesn't, matching chainbase's
 // expectation. `expected_present` says what chainbase saw. Returns
 // true if both backends agree.

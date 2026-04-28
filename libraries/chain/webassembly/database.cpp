@@ -37,7 +37,13 @@ namespace eosio { namespace chain { namespace webassembly {
    int32_t interface::db_get_i64( int32_t itr, legacy_span<char> buffer ) {
       const int32_t n = context.db_get_i64( itr, buffer.data(), buffer.size() );
 #if defined(EOSIO_USE_PSITRI)
-      context.psitri_shadow_validate_db_get_i64(itr, buffer.data(), n);
+      // Only validate the buffer contents when chainbase actually wrote
+      // them. db_get_i64 with buffer_size=0 is a size-only query — it
+      // returns the row's value size without touching the buffer, so
+      // reading the buffer here would be reading WASM-side garbage.
+      if (buffer.size() > 0) {
+         context.psitri_shadow_validate_db_get_i64(itr, buffer.data(), n);
+      }
 #endif
       return n;
    }

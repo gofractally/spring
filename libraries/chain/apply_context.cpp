@@ -1107,6 +1107,22 @@ void apply_context::psitri_shadow_validate_db_get_i64( int iterator,
        obj.primary_key,
        account_name(obj.payer).to_uint64_t(),
        std::string_view(buffer, static_cast<size_t>(n_returned)));
+   if (!ok) {
+      bool          psitri_present = false;
+      std::uint64_t psitri_payer   = 0;
+      std::string   psitri_value;
+      psitri_glue::shadow_inspect_row(control.mutable_psitri_db(),
+          tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
+          obj.primary_key, psitri_present, psitri_payer, psitri_value);
+
+      elog("psitri shadow divergence: db_get_i64 (code=${c} scope=${s} table=${t} primary=${p}) "
+           "chainbase: payer=${cp} size=${cs} | "
+           "psitri: present=${pp} payer=${psp} size=${pss}",
+           ("c", tab.code.to_string())("s", tab.scope.to_string())
+           ("t", tab.table.to_string())("p", obj.primary_key)
+           ("cp", account_name(obj.payer).to_string())("cs", n_returned)
+           ("pp", psitri_present)("psp", psitri_payer)("pss", psitri_value.size()));
+   }
    EOS_ASSERT(ok, table_operation_not_permitted,
               "psitri shadow divergence: db_get_i64 value mismatch");
 }
