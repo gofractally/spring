@@ -97,7 +97,35 @@ class contract_db
    {
    }
 
-   ~contract_db() = default;
+   ~contract_db() {
+      // psitri's basic_database destructor runs BEFORE its `_allocator`
+      // member is destroyed. Other members (notably `_dead_versions`)
+      // are destroyed first; background threads owned by the allocator
+      // can still be running and may invoke a callback that touches
+      // `_dead_versions` mid-destruction → mutex EINVAL on a half-
+      // destroyed object. We work around the order-of-destruction bug
+      // here by closing the active transaction (drains pending
+      // releases through the session) and explicitly stopping the
+      // allocator's background threads before letting the database
+      // shared_ptr go.
+      try {
+         if (_tx.has_value())
+            _tx->abort();
+         _idx64.clear();
+#if defined(__SIZEOF_INT128__)
+         _idx128.clear();
+         _idx256.clear();
+#endif
+         _idx_double.clear();
+         _idx_long_double.clear();
+         _ws.reset();
+         if (_db && _db.use_count() == 1) {
+            _db->underlying_allocator().stop_background_threads();
+         }
+      } catch (...) {
+         // Destructor must not throw.
+      }
+   }
 
    contract_db(const contract_db&)            = delete;
    contract_db& operator=(const contract_db&) = delete;

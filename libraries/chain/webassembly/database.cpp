@@ -19,19 +19,15 @@ namespace eosio { namespace chain { namespace webassembly {
       return r;
    }
    void interface::db_update_i64( int32_t itr, uint64_t payer, legacy_span<const char> buffer ) {
-#if defined(EOSIO_USE_PSITRI)
-      // Shadow update reads the row's current identity before chainbase
-      // applies the change — itr is still valid.
-      context.psitri_shadow_after_db_update_i64( itr, account_name(payer), buffer.data(), buffer.size() );
-#endif
+      // Psitri shadow now lives inside apply_context::db_update_i64,
+      // after the chainbase assertions + modify, so a thrown assert
+      // (read-only trx, access violation) never leaves an orphaned
+      // psitri write.
       context.db_update_i64( itr, account_name(payer), buffer.data(), buffer.size() );
    }
    void interface::db_remove_i64( int32_t itr ) {
-#if defined(EOSIO_USE_PSITRI)
-      // Must shadow BEFORE chainbase removes — otherwise we lose the
-      // row's identity (keyval_cache.get(itr) becomes invalid).
-      context.psitri_shadow_before_db_remove_i64(itr);
-#endif
+      // Psitri shadow lives inside apply_context::db_remove_i64,
+      // after chainbase asserts + remove. Same orphan-safe ordering.
       context.db_remove_i64( itr );
    }
    int32_t interface::db_get_i64( int32_t itr, legacy_span<char> buffer ) {

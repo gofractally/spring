@@ -94,6 +94,16 @@ namespace eosio::chain {
 
    transaction_context::~transaction_context()
    {
+#if defined(EOSIO_USE_PSITRI)
+      // chainbase's undo_session uses RAII — its destructor calls undo()
+      // on any session that wasn't squashed. We mirror that for the
+      // psitri sub-transaction here, so a transaction that throws (and
+      // never reaches squash() or undo()) still rolls back psitri.
+      if (_psitri_sub_active) {
+         psitri_glue::abort_sub(control.mutable_psitri_db());
+         _psitri_sub_active = false;
+      }
+#endif
       if(auto dm_logger = control.get_deep_mind_logger(is_transient()))
       {
          dm_logger->on_end_transaction();

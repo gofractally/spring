@@ -78,10 +78,12 @@ bool shadow_compare_row(const handle&     h,
                         std::uint64_t     expected_payer,
                         std::string_view  expected_value)
 {
-   // const_cast is safe here — chain_psitri::contract_db's find_i64
-   // mutates its internal iterator cache, which is observably idempotent
-   // for this comparison purpose. Could be cleaned up by adding a
-   // const-qualified read-only path on contract_db.
+   // expected_value is the bytes chainbase returned via db_get_i64
+   // (typically min(buffer_size, row.size)). It may be a PREFIX of the
+   // full row, not the entire row — for example when a contract reads
+   // only the first 5 bytes of a 10-byte row. We therefore compare a
+   // prefix of psitri's stored value against expected_value, and don't
+   // require row.value_size == expected_value.size().
    auto& mh = const_cast<handle&>(h);
    const int found = mh.db().find_i64(code, scope, table, primary);
    if (found < 0 || found == mh.db().end_i64(code, scope, table))
@@ -89,14 +91,14 @@ bool shadow_compare_row(const handle&     h,
    const auto& row = mh.db().peek_row(found);
    if (row.payer != expected_payer)
       return false;
-   if (row.value_size != expected_value.size())
-      return false;
-   // Read the value bytes through get_i64 and compare bit-for-bit.
+   if (row.value_size < expected_value.size())
+      return false;  // psitri row shorter than what chainbase returned — bug
+   // Read up to expected_value.size() bytes from psitri.
    std::vector<char> buf(expected_value.size());
    const int n = mh.db().get_i64(found, buf.data(), buf.size());
-   if (static_cast<std::size_t>(n) != expected_value.size())
+   if (static_cast<std::size_t>(n) < expected_value.size())
       return false;
-   return std::string_view(buf.data(), buf.size()) == expected_value;
+   return std::memcmp(buf.data(), expected_value.data(), expected_value.size()) == 0;
 }
 
 void shadow_inspect_row(const handle& h,

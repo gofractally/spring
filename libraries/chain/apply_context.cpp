@@ -884,6 +884,22 @@ void apply_context::db_update_i64( int iterator, account_name payer, const char*
      o.value.assign( buffer, buffer_size );
      o.payer = payer;
    });
+
+#if defined(EOSIO_USE_PSITRI)
+   // Mirror to chain_psitri *after* every chainbase assertion has
+   // passed and the modify has committed. If anything above threw
+   // (read-only trx, access violation), we never reach here so psitri
+   // doesn't get an orphaned write.
+   const bool ok = psitri_glue::shadow_update_i64(control.mutable_psitri_db(),
+       table_obj.code.to_uint64_t(),
+       table_obj.scope.to_uint64_t(),
+       table_obj.table.to_uint64_t(),
+       payer.to_uint64_t(),
+       obj.primary_key,
+       std::string_view(buffer, buffer_size));
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_update_i64 row not present in psitri");
+#endif
 }
 
 void apply_context::db_remove_i64( int iterator ) {
@@ -911,6 +927,16 @@ void apply_context::db_remove_i64( int iterator ) {
       dm_logger->on_db_remove_i64(table_obj, obj);
    }
 
+#if defined(EOSIO_USE_PSITRI)
+   // Capture identity before chainbase deletes the row, mirror after
+   // chainbase commits the delete (so a thrown assert above means we
+   // never touch psitri).
+   const auto psitri_code    = table_obj.code.to_uint64_t();
+   const auto psitri_scope   = table_obj.scope.to_uint64_t();
+   const auto psitri_table   = table_obj.table.to_uint64_t();
+   const auto psitri_primary = obj.primary_key;
+#endif
+
    db.modify( table_obj, [&]( auto& t ) {
       --t.count;
    });
@@ -921,6 +947,13 @@ void apply_context::db_remove_i64( int iterator ) {
    }
 
    keyval_cache.remove( iterator );
+
+#if defined(EOSIO_USE_PSITRI)
+   const bool ok = psitri_glue::shadow_remove_i64(control.mutable_psitri_db(),
+       psitri_code, psitri_scope, psitri_table, psitri_primary);
+   EOS_ASSERT(ok, table_operation_not_permitted,
+              "psitri shadow divergence: db_remove_i64 row not present in psitri");
+#endif
 }
 
 int apply_context::db_get_i64( int iterator, char* buffer, size_t buffer_size ) {

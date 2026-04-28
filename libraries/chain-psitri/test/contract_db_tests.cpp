@@ -289,3 +289,220 @@ TEST_CASE("contract_db: abort discards uncommitted writes",
       cdb.abort();
    }
 }
+
+TEST_CASE("contract_db: abort_sub rolls back updates inside the sub",
+          "[chain_psitri][contract_db][sub]")
+{
+   unique_dbdir dir{"sub_abort"};
+   contract_db  cdb{dir.path};
+   cdb.begin();
+
+   // Pre-existing row at "v1"
+   cdb.store_i64(ALICE, SCOPE, T1, PAYER, 1, "v1-original");
+
+   // Block-level sub
+   cdb.begin_sub();
+
+   // Trx-level sub
+   cdb.begin_sub();
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+      cdb.update_i64(h, 0xBBBB, "v2-modified-longer-than-original");
+   }
+   cdb.abort_sub();  // rolls back the trx-level update
+
+   // After abort, the row should be back at "v1-original" with original payer
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+
+      char       buf[64] = {};
+      const int  n       = cdb.get_i64(h, buf, sizeof(buf));
+      INFO("post-abort value size: " << n);
+      REQUIRE(n == 11);  // "v1-original" is 11 bytes
+      REQUIRE(std::string_view(buf, n) == "v1-original");
+      REQUIRE(cdb.peek_row(h).payer == PAYER);
+   }
+
+   cdb.commit_sub();  // close block-level sub
+   cdb.commit();
+}
+
+TEST_CASE("contract_db: abort_sub rolls back inserts inside the sub",
+          "[chain_psitri][contract_db][sub]")
+{
+   unique_dbdir dir{"sub_abort_insert"};
+   contract_db  cdb{dir.path};
+   cdb.begin();
+
+   cdb.begin_sub();  // block-level
+   cdb.begin_sub();  // trx-level
+   cdb.store_i64(ALICE, SCOPE, T1, PAYER, 42, "ephemeral");
+   cdb.abort_sub();  // rolls back the insert
+
+   // The inserted row must NOT be visible after abort
+   REQUIRE(cdb.find_i64(ALICE, SCOPE, T1, 42) == -1);
+
+   cdb.commit_sub();
+   cdb.commit();
+}
+
+TEST_CASE("contract_db: ram_tests-like multi-key update with abort",
+          "[chain_psitri][contract_db][sub]")
+{
+   // Simulates ram_tests setentry with 10 keys updated per trx, where the
+   // second trx aborts. Validates that all 10 keys roll back to their
+   // pre-trx state, not just one.
+   unique_dbdir dir{"ram_tests_pattern"};
+   contract_db  cdb{dir.path};
+   cdb.begin();
+
+   // Step 1: setentry size=1780 for keys 1..10 (one trx in one block)
+   const std::string v1780(1780, 0xf4);
+   cdb.begin_sub();  // block-level
+   cdb.begin_sub();  // trx-level
+   for (uint64_t k = 1; k <= 10; ++k) {
+      cdb.store_i64(ALICE, SCOPE, T1, PAYER, k, v1780);
+   }
+   cdb.commit_sub();
+   cdb.commit_sub();
+
+   // Step 2: setentry size=1790 (will abort)
+   const std::string v1790(1790, 0xfe);
+   cdb.begin_sub();  // block-level
+   cdb.begin_sub();  // trx-level
+   for (uint64_t k = 1; k <= 10; ++k) {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, k);
+      REQUIRE(h >= 0);
+      cdb.update_i64(h, 0xCCCC, v1790);
+   }
+   cdb.abort_sub();   // trx aborts
+   cdb.commit_sub();  // block (empty) commits
+
+   // Step 3: verify all 10 rows are back at v1780 with original payer
+   for (uint64_t k = 1; k <= 10; ++k) {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, k);
+      REQUIRE(h >= 0);
+      char       buf[2048] = {};
+      const int  n         = cdb.get_i64(h, buf, sizeof(buf));
+      INFO("key=" << k << " size=" << n);
+      REQUIRE(n == 1780);
+      REQUIRE(static_cast<uint8_t>(buf[0]) == 0xf4);
+      REQUIRE(static_cast<uint8_t>(buf[1779]) == 0xf4);
+      REQUIRE(cdb.peek_row(h).payer == PAYER);
+   }
+
+   cdb.commit();
+}
+
+TEST_CASE("contract_db: small-value 10-key update with abort",
+          "[chain_psitri][contract_db][sub]")
+{
+   // Same shape as ram_tests but with small values to isolate value_node
+   // vs inline storage paths.
+   unique_dbdir dir{"small_value_abort"};
+   contract_db  cdb{dir.path};
+   cdb.begin();
+
+   const std::string v_a = "small-A";
+   const std::string v_b = "small-B-different-length";
+
+   cdb.begin_sub();
+   cdb.begin_sub();
+   for (uint64_t k = 1; k <= 10; ++k) {
+      cdb.store_i64(ALICE, SCOPE, T1, PAYER, k, v_a);
+   }
+   cdb.commit_sub();
+   cdb.commit_sub();
+
+   cdb.begin_sub();
+   cdb.begin_sub();
+   for (uint64_t k = 1; k <= 10; ++k) {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, k);
+      REQUIRE(h >= 0);
+      cdb.update_i64(h, 0xCCCC, v_b);
+   }
+   cdb.abort_sub();
+   cdb.commit_sub();
+
+   for (uint64_t k = 1; k <= 10; ++k) {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, k);
+      REQUIRE(h >= 0);
+      char buf[64] = {};
+      const int n = cdb.get_i64(h, buf, sizeof(buf));
+      INFO("key=" << k << " bytes_read=" << n);
+      REQUIRE(n == static_cast<int>(v_a.size()));
+      REQUIRE(std::string_view(buf, n) == v_a);
+      REQUIRE(cdb.peek_row(h).payer == PAYER);
+   }
+
+   cdb.commit();
+}
+
+TEST_CASE("contract_db: failed-trx pattern (commit, commit, fail, succeed)",
+          "[chain_psitri][contract_db][sub]")
+{
+   // Mirrors the ram_tests pattern:
+   //   block A: trx writes "v-small"
+   //   block B: trx writes "v-bigger" -- ABORTED
+   //   block C: trx writes "v-mid"
+   // After block B's abort, block C must see "v-small", not "v-bigger".
+   unique_dbdir dir{"failed_trx_pattern"};
+   contract_db  cdb{dir.path};
+   cdb.begin();
+
+   // Block A
+   cdb.begin_sub();  // block-level
+   cdb.begin_sub();  // trx-level
+   cdb.store_i64(ALICE, SCOPE, T1, PAYER, 1, "v-small");
+   cdb.commit_sub();  // trx commits
+   cdb.commit_sub();  // block commits
+
+   // Block B: trx fails, block then commits empty
+   cdb.begin_sub();  // block-level
+   cdb.begin_sub();  // trx-level
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+      cdb.update_i64(h, 0xCCCC, "v-bigger-now-much-much-longer");
+   }
+   cdb.abort_sub();  // trx fails → abort
+   cdb.commit_sub();  // block (now empty of changes) commits
+
+   // Verify state is back to "v-small" before block C
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+      char buf[64] = {};
+      const int n  = cdb.get_i64(h, buf, sizeof(buf));
+      INFO("between blocks B and C, value bytes: " << n);
+      REQUIRE(n == 7);
+      REQUIRE(std::string_view(buf, n) == "v-small");
+      REQUIRE(cdb.peek_row(h).payer == PAYER);
+   }
+
+   // Block C
+   cdb.begin_sub();
+   cdb.begin_sub();
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+      cdb.update_i64(h, 0xDDDD, "v-mid-sized");
+   }
+   cdb.commit_sub();
+   cdb.commit_sub();
+
+   // Final state: "v-mid-sized" with payer 0xDDDD
+   {
+      const int h = cdb.find_i64(ALICE, SCOPE, T1, 1);
+      REQUIRE(h >= 0);
+      char buf[64] = {};
+      const int n  = cdb.get_i64(h, buf, sizeof(buf));
+      REQUIRE(n == 11);
+      REQUIRE(std::string_view(buf, n) == "v-mid-sized");
+      REQUIRE(cdb.peek_row(h).payer == 0xDDDD);
+   }
+
+   cdb.commit();
+}
