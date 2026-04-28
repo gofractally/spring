@@ -4,9 +4,10 @@ cmake_minimum_required(VERSION 3.16)
 # Antelope `db_*` host call onto a psitri-backed contract database, so we can
 # detect divergence between chainbase and psitri while syncing a real chain.
 #
-# Phase 1 builds out of tree against a `~/psitri-merge` checkout via
-# `-DPSITRI_ROOT=...`. Antelope itself does not yet add this directory to its
-# build; that wiring lands in Phase 1.4 (dual_backend dispatcher).
+# psitri's source lives at `libraries/psitri/` as a git submodule of spring
+# (pinned to a known-good commit, `gofractally/arbtrie` upstream). Override
+# with `-DPSITRI_ROOT=/path/to/other/checkout` only for local development —
+# the submodule is the canonical source for the build.
 
 # Pick up Homebrew clang on macOS (AppleClang lags on C++23 features).
 # Must happen before project().
@@ -26,12 +27,16 @@ endif()
 
 option(CHAIN_PSITRI_BUILD_TESTS "Build chain-psitri tests" ON)
 
-set(PSITRI_ROOT "" CACHE PATH "Path to a psitri-merge checkout (provides target 'psitri').")
+set(PSITRI_ROOT "" CACHE PATH "Override path to a psitri checkout. Defaults to the spring submodule at libraries/psitri.")
 if(NOT TARGET psitri)
     if(NOT PSITRI_ROOT)
+        # Default to the submodule sibling: spring/libraries/psitri/.
+        set(PSITRI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../psitri")
+    endif()
+    if(NOT EXISTS "${PSITRI_ROOT}/CMakeLists.txt")
         message(FATAL_ERROR
-            "chain-psitri: PSITRI_ROOT is unset and target 'psitri' is not defined. "
-            "Re-run cmake with -DPSITRI_ROOT=/path/to/psitri-merge.")
+            "chain-psitri: psitri sources not found at '${PSITRI_ROOT}'. "
+            "Did you run `git submodule update --init libraries/psitri`?")
     endif()
     set(BUILD_TESTS OFF CACHE BOOL "Disable psitri's own tests when used as subdirectory" FORCE)
     set(BUILD_DUCKDB OFF CACHE BOOL "" FORCE)

@@ -23,14 +23,10 @@ add_subdirectory( chainbase )
 # through chain_psitri::contract_db when the runtime flag is set.
 option(EOSIO_USE_PSITRI "Build with the psitri contract-database backend" OFF)
 if(EOSIO_USE_PSITRI)
-    if(NOT PSITRI_ROOT)
-        set(PSITRI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../psitri-merge"
-            CACHE PATH "psitri-merge checkout path")
-    endif()
-    if(NOT EXISTS "${PSITRI_ROOT}/CMakeLists.txt")
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/psitri/CMakeLists.txt")
         message(FATAL_ERROR
-            "EOSIO_USE_PSITRI=ON but PSITRI_ROOT='${PSITRI_ROOT}' has no CMakeLists.txt. "
-            "Set -DPSITRI_ROOT=/path/to/psitri-merge.")
+            "EOSIO_USE_PSITRI=ON but libraries/psitri/ submodule is not "
+            "initialized. Run: git submodule update --init libraries/psitri")
     endif()
     set(CHAIN_PSITRI_BUILD_TESTS ON CACHE BOOL "" FORCE)
     add_subdirectory( chain-psitri )
