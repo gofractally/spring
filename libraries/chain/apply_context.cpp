@@ -1114,14 +1114,23 @@ void apply_context::psitri_shadow_validate_db_get_i64( int iterator,
       psitri_glue::shadow_inspect_row(control.mutable_psitri_db(),
           tab.code.to_uint64_t(), tab.scope.to_uint64_t(), tab.table.to_uint64_t(),
           obj.primary_key, psitri_present, psitri_payer, psitri_value);
-
-      elog("psitri shadow divergence: db_get_i64 (code=${c} scope=${s} table=${t} primary=${p}) "
-           "chainbase: payer=${cp} size=${cs} | "
-           "psitri: present=${pp} payer=${psp} size=${pss}",
-           ("c", tab.code.to_string())("s", tab.scope.to_string())
-           ("t", tab.table.to_string())("p", obj.primary_key)
-           ("cp", account_name(obj.payer).to_string())("cs", n_returned)
-           ("pp", psitri_present)("psp", psitri_payer)("pss", psitri_value.size()));
+      auto hex8 = [](const char* p, std::size_t n) {
+         std::string s; for (std::size_t i = 0; i < std::min<std::size_t>(n, 64); ++i) {
+            char b[4]; std::snprintf(b, sizeof(b), "%02x ", (unsigned)(unsigned char)p[i]);
+            s += b; } return s; };
+      std::fprintf(stderr,
+                   "[psitri-shadow] db_get_i64 mismatch: code=%s scope=%s table=%s primary=%llu\n"
+                   "  chainbase: payer=%s size=%d wasm-buf=[%s] obj.val=[%s]\n"
+                   "  psitri:    present=%d payer=%llu size=%zu val=[%s]\n",
+                   tab.code.to_string().c_str(), tab.scope.to_string().c_str(),
+                   tab.table.to_string().c_str(), (unsigned long long)obj.primary_key,
+                   account_name(obj.payer).to_string().c_str(), n_returned,
+                   hex8(buffer, n_returned).c_str(),
+                   hex8(obj.value.data(), obj.value.size()).c_str(),
+                   (int)psitri_present, (unsigned long long)psitri_payer,
+                   psitri_value.size(),
+                   hex8(psitri_value.data(), psitri_value.size()).c_str());
+      std::fflush(stderr);
    }
    EOS_ASSERT(ok, table_operation_not_permitted,
               "psitri shadow divergence: db_get_i64 value mismatch");

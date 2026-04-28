@@ -146,15 +146,37 @@ class maybe_session {
       void push() {
          if (_session)
             _session->push();
+#if defined(EOSIO_USE_PSITRI)
+         // chainbase push merges the undo session into the parent;
+         // for psitri this is equivalent to commit_sub (the frame's
+         // writes get merged into the parent frame's working state).
+         if (_psitri_active && _psitri_handle) {
+            psitri_glue::commit_sub(*_psitri_handle);
+            _psitri_active = false;
+         }
+#endif
       }
 
       maybe_session& operator=( maybe_session&& mv )  noexcept {
+#if defined(EOSIO_USE_PSITRI)
+         // If we already own an active psitri sub-transaction, it would
+         // become orphaned on overwrite. Abort it before reassigning.
+         if (_session && _psitri_active && _psitri_handle) {
+            psitri_glue::abort_sub(*_psitri_handle);
+         }
+#endif
          if (mv._session) {
             _session.emplace(std::move(*mv._session));
             mv._session.reset();
          } else {
             _session.reset();
          }
+#if defined(EOSIO_USE_PSITRI)
+         _psitri_handle    = mv._psitri_handle;
+         _psitri_active    = mv._psitri_active;
+         mv._psitri_handle = nullptr;
+         mv._psitri_active = false;
+#endif
 
          return *this;
       };
@@ -3414,11 +3436,19 @@ struct controller_impl {
 
       block_handle_accessor::apply<void>(chain_head, overloaded{
                     [&](const block_state_legacy_ptr& head) {
-                       maybe_session session = skip_db_sessions(s) ? maybe_session() : maybe_session(db);
+                       maybe_session session = skip_db_sessions(s) ? maybe_session() : maybe_session(db
+#if defined(EOSIO_USE_PSITRI)
+                                                                                                       , psitri_db.get()
+#endif
+                                                                                                       );
                        pending.emplace(std::move(session), *head, when, confirm_block_count, new_protocol_feature_activations);
                     },
                     [&](const block_state_ptr& head) {
-                       maybe_session        session = skip_db_sessions(s) ? maybe_session() : maybe_session(db);
+                       maybe_session        session = skip_db_sessions(s) ? maybe_session() : maybe_session(db
+#if defined(EOSIO_USE_PSITRI)
+                                                                                                              , psitri_db.get()
+#endif
+                                                                                                              );
                        building_block_input bbi{head->id(), head->timestamp(), when, head->get_producer_for_block_at(when).producer_name,
                                                 new_protocol_feature_activations};
                        pending.emplace(std::move(session), *head, bbi);
